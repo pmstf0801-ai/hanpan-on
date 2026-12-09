@@ -46,7 +46,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 </style>
 <header class="bar">
   <div class="logo"><i></i>한판 ON</div>
-  <div class="seg kind" id="kindSeg" role="tablist" aria-label="게임 고르기"><button class="btn" data-v="go" role="tab">바둑</button><button class="btn" data-v="jg" role="tab">장기</button><button class="btn" data-v="om" role="tab">오목</button></div>
+  <div class="seg kind" id="kindSeg" role="tablist" aria-label="게임 고르기"><button class="btn" data-v="go" role="tab">바둑</button><button class="btn" data-v="jg" role="tab">장기</button><button class="btn" data-v="om" role="tab">오목</button><button class="btn" data-v="gs" role="tab">고스톱</button></div>
   <nav class="acts" aria-label="대국 조작">
     <button class="btn" id="newBtn">새 대국</button>
     <button class="btn" id="undoBtn">무르기</button>
@@ -78,6 +78,7 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
 <main class="wrap">
   <section class="boardbox" id="boardbox" aria-label="바둑판">
     <canvas id="cv"></canvas>
+    <div class="gsTable" id="gsTable" hidden></div>
     <div class="count" id="count"></div>
     <div class="think" id="think">AI 생각 중…</div>
     <div class="toast" id="toast" role="status"></div>
@@ -130,6 +131,9 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
 .code{letter-spacing:.18em;font-variant-numeric:tabular-nums;text-align:center;font-size:40px;padding:8px 0}
 </style>
   <aside class="side">
+    <div class="box" id="gsSide" hidden><h3>고스톱 점수</h3><p class="hint" id="gsInfo"></p>
+      <table class="rec gsb"><thead><tr><th>이름</th><th>이번 판</th><th>누적</th></tr></thead><tbody id="gsBoard"></tbody></table>
+      <ul class="gsLog" id="gsLog"></ul></div>
     <div class="players">
       <div class="pl" id="pB"><div class="nm"><span class="st b" id="sB"></span><span id="nB">흑</span></div><div class="sub" id="cB">따낸 돌 0</div><div class="clock" id="kB"><b></b></div></div>
       <div class="pl" id="pW"><div class="nm"><span class="st w" id="sW"></span><span id="nW">백</span></div><div class="sub" id="cW">따낸 돌 0</div><div class="clock" id="kW"><b></b></div></div>
@@ -174,7 +178,7 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
     <div class="box">
       <div class="opts">
         <label class="chk" id="lNum"><input type="checkbox" id="oNum">수순 번호</label>
-        <label class="chk"><input type="checkbox" id="oCoord">좌표</label>
+        <label class="chk" id="lCoord"><input type="checkbox" id="oCoord">좌표</label>
         <label class="chk"><input type="checkbox" id="oSound" checked>착수 소리</label>
         <label class="chk" id="lTwo"><input type="checkbox" id="oTwo">두 번 눌러 착수</label>
         <label class="chk" id="lKor" hidden><input type="checkbox" id="oKor">한글 기물</label>
@@ -185,11 +189,39 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
 </main>
 
 <style>
+/* ---------- 고스톱 판 (v0.6.0) ---------- */
+body.gs .boardbox{aspect-ratio:auto;width:100%;max-width:980px;min-height:min(92vw,560px);background:linear-gradient(#2f6b45,#255a39);box-shadow:0 18px 30px -18px #0009;border-radius:10px;margin:0 auto 18px}
+.gsTable{position:relative;inset:auto;padding:10px;display:flex;flex-direction:column;gap:8px;color:#fff;container-type:inline-size;min-height:inherit}
+.gsIntro{background:#0004;border-radius:10px;padding:18px;text-align:center}.gsIntro h3{margin:0 0 6px}.gsIntro .note{color:#d8f0df;font-size:14px}
+.gsOpp{display:flex;gap:6px;flex-wrap:wrap}.gsOpp .op{flex:1 1 150px;background:#0003;border:2px solid transparent;border-radius:9px;padding:6px 8px;min-width:0}.gsOpp .op.turn{border-color:#ffd54a}.gsOpp .op.sit{opacity:.6}
+.op .on{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}.op .on small{opacity:.85}.bd{font-style:normal;background:#ffd54a;color:#3a2a00;border-radius:6px;padding:0 5px;font-size:12px;font-weight:700}
+.op .oh{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px}.ocap{display:flex;gap:6px;flex-wrap:wrap}.cg{background:#fff2;border-radius:6px;padding:0 6px}.cg em{font-style:normal;opacity:.8;margin-right:3px}
+.hb{display:inline-grid;place-items:center;min-width:28px;height:36px;padding:0 4px;border-radius:5px;background:repeating-linear-gradient(45deg,#b3261e 0 6px,#8f1d17 6px 12px);border:2px solid #fff8;font-weight:700;font-size:13px}
+.gsFloor{display:flex;gap:10px;align-items:flex-start;background:#0002;border-radius:10px;padding:8px;min-height:86px}.pile{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}.pile .hb{height:52px;min-width:38px}
+body.gs{scroll-padding-top:var(--barH,120px)}html:has(body.gs){scroll-padding-top:130px}
+.fl{display:flex;flex-wrap:wrap;gap:8px 10px;flex:1}.fg{display:flex;position:relative}.fg .hc+.hc{margin-left:calc(var(--w)*-.3)}.fg.ch .hc+.hc{margin-left:6px}.fg.pp{outline:2px dashed #ffd54a;outline-offset:2px;border-radius:6px}.fg em{position:absolute;top:-9px;right:-6px;background:#ffd54a;color:#3a2a00;font-style:normal;font-size:11px;font-weight:700;border-radius:5px;padding:0 4px}
+.hc{--w:clamp(34px,7.4cqw,62px);width:var(--w);height:calc(var(--w)*1.55);border-radius:6px;border:2px solid #fff;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;color:#222;font:inherit;cursor:default;box-shadow:0 2px 4px #0006;position:relative;background:#f7efe0;flex:none}
+.hc b{font-size:calc(var(--w)*.24);line-height:1;align-self:flex-start}.hc i{font-style:normal;font-size:calc(var(--w)*.46);line-height:1;font-family:serif}.hc span{font-size:calc(var(--w)*.2);font-weight:700;white-space:nowrap;line-height:1.1}
+.hc.m1,.hc.m3,.hc.m8{background:linear-gradient(#fdf3dc,#f3d9a8)}.hc.m2,.hc.m7{background:linear-gradient(#fde7ee,#f5c2d2)}.hc.m4,.hc.m11{background:linear-gradient(#ece8f6,#cfc6ea)}.hc.m5,.hc.m6,.hc.m9{background:linear-gradient(#e7f3e6,#c5e2c1)}.hc.m10,.hc.m12{background:linear-gradient(#fde9e2,#f4c3b2)}
+.hc.tK{box-shadow:0 0 0 2px #e0a800,0 2px 4px #0006}.hc.tK span{color:#b06d00}.hc.tY span{color:#1d5fa8}.hc.bhong span{color:#c62828}.hc.bcheong span{color:#1546a0}.hc.bcho span{color:#2e7d32}.hc.bx span{color:#555}.hc.tPP span{color:#6a1b9a}.hc.tP span{color:#666}
+.hc.dummy{background:#ddd;color:#777}
+.gsMyCap{display:flex;gap:8px;flex-wrap:wrap;background:#0002;border-radius:10px;padding:6px 8px;min-height:44px}.gsMyCap.sit p{margin:4px 0}
+.cgrp{display:flex;flex-direction:column;gap:2px}.cgrp em{font-style:normal;font-size:12px;opacity:.9}.cstack{display:flex}.cstack .hc{--w:clamp(22px,4.4cqw,36px)}.cstack .hc+.hc{margin-left:calc(var(--w)*-.55)}.hc.mini{border-width:1px}
+.gsHand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:4px 0}.gsHand .hc{--w:clamp(40px,8.6cqw,70px)}.gsHand.act .hc{cursor:pointer}.gsHand.act .hc.match{outline:3px solid #ffd54a;outline-offset:1px}.gsHand.act .hc:hover{transform:translateY(-4px)}
+.hc.opt{cursor:pointer;outline:3px solid #ffd54a;animation:gsBlink 1s infinite}@keyframes gsBlink{50%{outline-color:#fff}}
+.gsMsg{text-align:center;font-weight:700;font-size:15px;padding:4px;border-radius:8px;background:#0003}.gsMsg.me{background:#ffd54a;color:#3a2a00}
+.gsGo{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--bg);color:var(--ink,#1b1d1c);border-radius:14px;padding:14px 18px;box-shadow:0 20px 40px -10px #000c;text-align:center;z-index:3;min-width:220px}.gsGo p{margin:0 0 8px;font-weight:700;font-size:18px}.gsGo .row{justify-content:center}
+.gsb td,.gsb th{padding:4px 6px;font-size:14px}.gsb tr.turn td{font-weight:700;background:#fff7d6}.gsLog{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--mut);max-height:150px;overflow:auto}
+.lobby{list-style:none;padding:0;margin:6px 0 10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.lobby li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-weight:600}
+@media(orientation:landscape) and (max-height:540px){body.gs .wrap{grid-template-columns:minmax(0,1fr) 220px}body.gs .boardbox{width:100%;min-height:calc(100dvh - 70px);margin:0}.gsTable{gap:4px;padding:5px}.gsFloor{min-height:50px;padding:5px}.hc{--w:clamp(26px,4.6cqw,40px)}.gsHand{padding:0;gap:4px}.gsHand .hc{--w:clamp(30px,5.4cqw,46px)}.cstack .hc{--w:clamp(18px,3cqw,26px)}.gsMyCap{min-height:0;padding:4px 6px}.gsOpp .op{padding:3px 6px}.hb{height:28px}.pile .hb{height:38px}.gsMsg{font-size:13px;padding:2px}}
+@media(max-width:640px){body.gs .boardbox{min-height:0}.gsTable{padding:6px;gap:6px}}
+
 /* ---------- v0.5.1 화면 크기별 배치: 종목 버튼 3개 · 태블릿 · 휴대폰 가로 ---------- */
-.kind{grid-template-columns:repeat(3,minmax(0,1fr));width:210px}
-@media(min-width:641px) and (max-width:899px){.kind{width:180px}.acts{gap:6px}.acts .btn{padding:0 10px;min-width:0}}
-@media(max-width:640px){.kind{width:168px}}
-@media(max-width:380px){.kind{width:150px}.kind .btn{padding:0 4px;font-size:14px}}
+.kind{grid-template-columns:repeat(4,minmax(0,1fr));width:280px}
+.kind .btn[data-v=gs]{padding:0 4px}
+@media(min-width:641px) and (max-width:899px){.kind{width:236px}.acts{gap:6px}.acts .btn{padding:0 10px;min-width:0}}
+@media(max-width:640px){.kind{width:100%;order:5}.bar{row-gap:6px}#menuBtn{order:1}body.gs .acts{display:none}}
+@media(max-width:380px){.kind .btn{padding:0 4px;font-size:14px}}
 /* 태블릿 세로(폭 600~899px): 판을 조금 줄여 아래 패널 첫 줄이 보이게, 패널은 두 칸 */
 @media(min-width:600px) and (max-width:899px) and (orientation:portrait){
   .boardbox{width:min(100%,calc(100dvh - 380px))}
@@ -205,7 +237,7 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
   .bar .btn{height:36px;font-size:14px;padding:0 10px}
   .logo{font-size:15px}
   .acts{order:0;width:auto;display:flex;gap:6px}.acts .btn{min-width:0;padding:0 8px}
-  .kind{width:156px}
+  .kind{width:220px}
   .wrap{grid-template-columns:auto minmax(220px,1fr);gap:12px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));align-items:start;max-width:none}
   .boardbox,.wide .boardbox{width:calc(100dvh - 66px);min-width:200px;margin:0}
   body.jg .boardbox,body.jg.wide .boardbox{width:calc((100dvh - 66px) * .87)}
@@ -214,7 +246,7 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
   .box{padding:8px}
   .side .btn{height:38px}
 }
-@media(orientation:landscape) and (max-height:540px) and (max-width:760px){.logo{font-size:0;gap:0}.kind{width:138px}.kind .btn,.acts .btn{font-size:13px;padding:0 6px}}
+@media(orientation:landscape) and (max-height:540px) and (max-width:760px){.logo{font-size:0;gap:0}.kind{width:190px}.kind .btn,.acts .btn{font-size:13px;padding:0 6px}}
 </style>
 
 <style>
@@ -304,7 +336,7 @@ details p,details li{font-size:14px;color:var(--ink)}
     <div class="fld"><div class="seg" id="nMode" hidden><button class="btn" data-v="join">방 들어가기</button><button class="btn" data-v="create">방 만들기 (방장)</button></div></div>
     <div class="fld"><label for="nName">내 이름</label><input type="text" id="nName" maxlength="12" placeholder="상대에게 보일 이름"></div>
     <div id="nCreate" hidden>
-      <div class="fld"><span class="lb">게임</span><div class="seg" id="nKind"><button class="btn" data-v="go">바둑</button><button class="btn" data-v="jg">장기</button><button class="btn" data-v="om">오목</button></div></div>
+      <div class="fld"><span class="lb">게임</span><div class="seg" id="nKind"><button class="btn" data-v="go">바둑</button><button class="btn" data-v="jg">장기</button><button class="btn" data-v="om">오목</button><button class="btn" data-v="gs">고스톱</button></div></div>
       <div class="two" id="nGo">
         <div class="fld"><label for="nSize">바둑판</label><select id="nSize"><option value="9">9줄</option><option value="13">13줄</option><option value="19">19줄</option></select></div>
         <div class="fld"><label for="nKm">덤</label><select id="nKm"><option>0</option><option>0.5</option><option>5.5</option><option selected>6.5</option><option>7.5</option></select></div>
@@ -333,6 +365,8 @@ details p,details li{font-size:14px;color:var(--ink)}
     <div class="code" id="netCode"></div>
     <div style="text-align:center"><span class="rbadge" id="netWaitRule" hidden></span></div>
     <p class="hint" id="netWaitTxt" style="text-align:center"></p>
+    <ul class="lobby" id="netLobby" hidden></ul>
+    <div class="row" style="margin-top:0"><button class="btn pri" id="gsStartBtn" hidden>대국 시작</button></div>
     <div class="row"><button class="btn" id="nCopy">코드 복사</button><button class="btn" id="nLink">초대 링크 복사</button><button class="btn warn" id="nCancel">취소</button></div>
   </div>
 </div></div>
@@ -382,6 +416,14 @@ details p,details li{font-size:14px;color:var(--ink)}
     <li>바둑 계가: 두 사람이 연달아 패스하면 방장 쪽에서 사석을 추정해 보여 줍니다. 누구든 무리를 눌러 고칠 수 있고, 두 사람 모두 [계가 확정]을 누르면 끝납니다.</li>
     <li>연결이 끊기면 자동으로 다시 붙어 판을 맞춥니다. 앱을 닫았다 열어도 같은 방으로 돌아옵니다. 그만두려면 옆 패널의 [나가기]를 두 번 누르세요(진행 중이면 기권 처리).</li>
     <li>무료 공개 중계 서버(broker.emqx.io, 예비 broker.hivemq.com)를 씁니다. 서버 사정이나 회사망 보안 설정에 따라 연결이 안 될 수 있습니다.</li></ol></details>
+  <details><summary>고스톱 (온라인 2~4명)</summary><ul>
+    <li>고스톱은 온라인 전용입니다. 방장이 [방 만들기]에서 게임 「고스톱」으로 방을 열고, 손님(최대 3명)은 코드·초대 링크로 들어옵니다. 다 모이면 방장이 [대국 시작].</li>
+    <li>2명 = 맞고(10장씩, 바닥 8장, 7점 나기) · 3명 = 고스톱(7장씩, 바닥 6장, 3점 나기) · 4명 = 매 판 1명이 광 팔고 쉬고(돌아가며) 3명이 칩니다.</li>
+    <li>내 차례에 낼 패를 누릅니다(테두리 = 바닥에 같은 달이 있음). 바닥에 같은 달 2장이 다르면 가져갈 패를 고릅니다.</li>
+    <li>점수: 광 3장 3점(비광 끼면 2점)·4장 4점·5장 15점 / 열끗 5장 1점부터, 고도리 5점 / 띠 5장 1점부터, 홍단·청단·초단 3점 / 피 10장 1점부터(쌍피 2장). 국진(9월 열끗)은 유리한 쪽(열끗·쌍피)으로 셉니다.</li>
+    <li>뻑(바닥에 3장 남음, 3뻑이면 승리) · 뻑 먹기(피 1장, 자뻑 2장) · 쪽 · 따닥 · 쓸 → 다른 사람에게서 피를 1장씩 뺏습니다. 흔들기·폭탄은 자동으로 하며 점수 ×2.</li>
+    <li>점수가 나면 고/스톱을 고릅니다. 1고 +1점, 2고 +2점, 3고부터 ×2씩. 정산 때 피박·광박·멍박 ×2, 3명에서 고한 사람이 지면 고박(혼자 냄). 아무도 못 나면 나가리(다음 판 ×2). 시작할 때 같은 달 4장이면 총통 승리.</li>
+    <li>점수만 표시합니다(돈·포인트 없음). 판이 끝나면 방장이 [다음 판]을 누릅니다. 그만두려면 옆 패널 [나가기].</li></ul></details>
   <details><summary>오목</summary><ul>
     <li>머리의 [오목]을 누르면 시작합니다. 자유 오목 · 15줄 · 흑 먼저.</li>
     <li>가로·세로·대각선으로 같은 색 돌을 5개 이상 먼저 이으면 이깁니다(금지수 없음, 6목 이상도 승리). 판이 꽉 차면 무승부입니다.</li>
@@ -1137,7 +1179,7 @@ if (false && typeof module !== 'undefined') module.exports = { JanggiAI };
 </script>
 <script>
 {
-const APP = { name: '한판 ON', ver: 'v0.5.1', date: '2026-12-09', build: '195fc8d8', dev: '정영운' };
+const APP = { name: '한판 ON', ver: 'v0.6.0', date: '2026-12-09', build: '5774894a', dev: '정영운' };
 const KEY = 'baduk-hanpan-game-v1', KREC = 'baduk-hanpan-records-v1', KOPT = 'baduk-hanpan-opts-v1', KKIND = 'hanpan-kind-v1', KNAME = 'hanpan-netname-v1';
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -1146,7 +1188,7 @@ const JAI = new Function('Janggi', document.getElementById('jgai-src').textConte
 const LV = { easy: 400, normal: 1200, hard: 3000 }, LVN = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const COLS = 'ABCDEFGHJKLMNOPQRSTUVWXYZ';
 const clean = s => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
-const normKind = k => k === 'jg' || k === 'om' ? k : 'go';
+const normKind = k => k === 'jg' || k === 'om' || k === 'gs' ? k : 'go';
 let KIND = normKind(store.get(KKIND, 'go'));
 
 /* ---------- 상태 (바둑) ----------
@@ -1279,8 +1321,8 @@ function layoutGo() {
   geoG = { n, cell, m: k * cell, dpr, W, H: W };
   grain = makeGrain(W);
 }
-function layout() { if (KIND === 'jg') JG.layout(); else if (KIND === 'om') OM.layout(); else { layoutGo(); drawGo(); } }
-function draw() { if (KIND === 'jg') JG.draw(); else if (KIND === 'om') OM.draw(); else drawGo(); }
+function layout() { if (KIND === 'gs') { box.style.aspectRatio = ''; return; } if (KIND === 'jg') JG.layout(); else if (KIND === 'om') OM.layout(); else { layoutGo(); drawGo(); } }
+function draw() { if (KIND === 'gs') return; if (KIND === 'jg') JG.draw(); else if (KIND === 'om') OM.draw(); else drawGo(); }
 
 /* ---------- 바둑판 그리기 ---------- */
 const ptG = p => [geoG.m + (p % geoG.n) * geoG.cell, geoG.m + ((p / geoG.n) | 0) * geoG.cell];
@@ -1460,7 +1502,7 @@ function renderRecords() {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ai = recs.filter(r => r.opp === 'ai' && r.me), w = ai.filter(r => r.win === r.me).length, l = ai.filter(r => r.win && r.win !== r.me).length;
   const oppTxt = r => r.opp === 'ai' ? `AI(${LVN[r.lv] || '보통'})` : r.opp === 'online' ? '온라인' : '사람';
-  const rows = recs.slice(0, 40).map(r => `<tr><td>${esc(r.d)}</td><td>${r.game === 'janggi' ? '장기' : r.game === 'omok' ? '오목' : `바둑 ${r.size || ''}줄`}</td><td>${oppTxt(r)}</td><td>${esc(r.res)}</td></tr>`).join('');
+  const rows = recs.slice(0, 40).map(r => `<tr><td>${esc(r.d)}</td><td>${r.game === 'janggi' ? '장기' : r.game === 'omok' ? '오목' : r.game === 'gostop' ? '고스톱' : `바둑 ${r.size || ''}줄`}</td><td>${oppTxt(r)}</td><td>${esc(r.res)}</td></tr>`).join('');
   $('recBody').innerHTML = (ai.length ? `<p class="hint">AI 대국 전적: <b>${w}승 ${l}패</b></p>` : `<p class="hint">최근 ${recs.length}국</p>`)
     + `<table class="rec"><thead><tr><th>날짜</th><th>종목</th><th>상대</th><th>결과</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -1491,6 +1533,7 @@ const clock = { left: 0, color: 0, timer: 0, sec: 0 };
 function turnInfo() {
   if (KIND === 'jg') return JG.turnInfo();
   if (KIND === 'om') return OM.turnInfo();
+  if (KIND === 'gs') return { time: 0, color: 0, over: true, idle: true, ai: false, timeout() {} };
   return { time: cfg.time, color: game.toPlay, over: !!game.result || mode !== 'play', idle: view !== null, ai: aiTurn() || (NET.on() && game.toPlay !== NET.me()),
     timeout: c => { game.timeout(c); if (NET.on()) NET.timeout(); endGame(); } };
 }
@@ -1522,15 +1565,19 @@ function updateClocks() {
 
 /* ---------- 화면 갱신 ---------- */
 function ui() {
-  const jg = KIND === 'jg', om = KIND === 'om';
+  const jg = KIND === 'jg', om = KIND === 'om', gs = KIND === 'gs';
+  document.body.classList.toggle('gs', gs); $('cv').hidden = gs; $('gsTable').hidden = !gs; document.querySelector('.players').hidden = gs;
+  if (!gs) $('gsSide').hidden = true;
   $('passBtn').textContent = jg ? '한수 쉼' : '패스';
   $('scoreBtn').textContent = jg ? '판 뒤집기' : '계가';
-  $('passBtn').style.display = om ? 'none' : ''; $('scoreBtn').style.display = om ? 'none' : '';
-  $('boardbox').setAttribute('aria-label', jg ? '장기판' : om ? '오목판' : '바둑판');
+  $('passBtn').style.display = om || gs ? 'none' : ''; $('scoreBtn').style.display = om || gs ? 'none' : '';
+  $('boardbox').setAttribute('aria-label', jg ? '장기판' : om ? '오목판' : gs ? '고스톱 판' : '바둑판');
   $('sB').className = 'st ' + (jg ? 'cho' : 'b'); $('sW').className = 'st ' + (jg ? 'han' : 'w');
-  $('lNum').hidden = jg || om; $('lTwo').hidden = jg || om; $('lKor').hidden = !jg; $('sgfFld').hidden = jg || om;
+  $('lNum').hidden = jg || om || gs; $('lTwo').hidden = jg || om || gs; $('lKor').hidden = !jg; $('sgfFld').hidden = jg || om || gs; $('lCoord').hidden = gs;
   segSet('kindSeg', KIND);
-  $('kifuBox').hidden = om; $('endReview').textContent = om ? '판 보기' : '기보 보기';
+  $('kifuBox').hidden = om || gs; $('endReview').textContent = om || gs ? '판 보기' : '기보 보기';
+  $('resignBtn').hidden = gs; $('undoBtn').hidden = gs;
+  if (gs) { GS.ui(); NET.statusUI(); updateClocks(); COACH.schedule(); return; }
   if (jg) { JG.ui(); NET.statusUI(); updateClocks(); return; }
   if (om) {
     OM.ui(); const on = NET.on() || NET.waiting();
@@ -1572,13 +1619,13 @@ function ui() {
 /* ---------- 기보 이동 ---------- */
 function gotoMove(n) {
   if (KIND === 'jg') { JG.goTo(n); return; }
-  if (KIND === 'om') return;
+  if (KIND === 'om' || KIND === 'gs') return;
   if (mode === 'score') return;
   const tot = game.moves.length; n = Math.max(0, Math.min(tot, n));
   pending = -1; view = n === tot ? null : n;
   ui(); if (view === null) clockStart(); else clockStop();
 }
-const curMove = () => KIND === 'om' ? OM.len() : KIND === 'jg' ? (JG.view() === null ? JG.len() : JG.view()) : (view === null ? game.moves.length : view);
+const curMove = () => KIND === 'gs' ? 0 : KIND === 'om' ? OM.len() : KIND === 'jg' ? (JG.view() === null ? JG.len() : JG.view()) : (view === null ? game.moves.length : view);
 
 /* ---------- SGF ---------- */
 function sgfText() { return SGF.write(game, { app: `${APP.name}:${APP.ver}`, black: cfg.nb, white: cfg.nw, date: new Date().toISOString().slice(0, 10) }); }
@@ -1612,7 +1659,7 @@ function loadSaved() {
 }
 
 /* ---------- 온라인(NET)이 부르는 바둑 함수 ---------- */
-const curLen = () => { const k = NET.session() && NET.session().started ? NET.kind() : KIND; return k === 'jg' ? JG.len() : k === 'om' ? OM.len() : game.moves.length; };
+const curLen = () => { const k = NET.session() && NET.session().started ? NET.kind() : KIND; return k === 'jg' ? JG.len() : k === 'om' ? OM.len() : k === 'gs' ? GS.len() : game.moves.length; };
 function goStartOnline(c, names, me) {
   aiToken++; aiBusy = false;
   cfg = { opp: 'online', size: c.size, komi: c.komi, ha: 0, time: c.time, level: 'normal', me, nb: names[1] || '흑', nw: names[2] || '백' };
@@ -1665,6 +1712,7 @@ const ASSIST = {
     if (!NET.on()) return false;
     if (NET.kind() === 'jg') return JG.myTurnOnline();
     if (NET.kind() === 'om') return OM.myTurnOnline();
+    if (NET.kind() === 'gs') return false;
     return mode === 'play' && view === null && !game.result && !NET.blocks(game.toPlay);
   },
   async run(playMove) {
@@ -1717,6 +1765,7 @@ function openNew() {
   if (NET.on() || NET.waiting()) { toast('온라인 대국 중에는 옆 패널의 [나가기]를 먼저 누르세요'); return; }
   if (KIND === 'jg') { JG.newDlg(); return; }
   if (KIND === 'om') { OM.newDlg(); return; }
+  if (KIND === 'gs') { $('netBtn').click(); return; }
   segSet('sOpp', cfg.opp === 'ai' ? 'ai' : 'human'); segSet('sSize', String(cfg.size)); segSet('sLv', cfg.level); segSet('sMe', String(cfg.drawMe === 0 ? 0 : cfg.me || 1));
   $('iB').value = cfg.opp === 'human' && cfg.nb !== '흑' ? cfg.nb : ''; $('iW').value = cfg.opp === 'human' && cfg.nw !== '백' ? cfg.nw : '';
   fillHandicap(); $('iHa').value = String(cfg.ha || 0); $('iKm').value = String(cfg.komi); $('iTm').value = String(cfg.time || 0);
@@ -1753,6 +1802,7 @@ function setKind(k) {
   let has;
   if (KIND === 'jg') { has = JG.init(); JG.layout(); }
   else if (KIND === 'om') { has = OM.init(); OM.layout(); }
+  else if (KIND === 'gs') { has = true; box.style.aspectRatio = ''; }
   else { has = true; geoG = null; layoutGo(); }
   ui(); clockStart();
   if (KIND === 'jg') JG.maybeAI(); else if (KIND === 'go') maybeAIGo();
@@ -1804,6 +1854,7 @@ cv.addEventListener('pointerleave', () => { if (hover !== -1) { hover = -1; if (
 cv.addEventListener('click', e => {
   if (KIND === 'jg') { JG.click(e); return; }
   if (KIND === 'om') { OM.click(e); return; }
+  if (KIND === 'gs') return;
   const p = pointGo(e); if (p < 0) return;
   if (mode === 'score' && view === null && !game.result) { toggleDead(p); return; }
   if (!canPlayGo()) return;
@@ -1822,6 +1873,7 @@ bindSeg('kindSeg', v => {
 $('newBtn').onclick = () => { if (isOpen('ovNew') || isOpen('ovNewJ')) return; openNew(); };
 $('undoBtn').onclick = () => {
   if (KIND === 'om') { toast('오목에는 무르기가 없습니다'); return; }
+  if (KIND === 'gs') return;
   if (KIND !== 'jg') { undoGo(); return; }
   if (NET.on() || NET.waiting()) { toast('온라인 대국에서는 무르기를 쓸 수 없습니다'); return; }
   JG.undo();
@@ -1833,7 +1885,9 @@ $('resumeBtn').onclick = resumePlay;
 $('confirmBtn').onclick = finishScore;
 $('againBtn').onclick = () => {
   close('ovEnd');
+  if (KIND === 'gs') { GS.again(); return; }
   if (NET.on()) { toast('온라인 대국은 옆 패널의 [나가기]를 누른 뒤 새 초대 코드로 다시 들어가세요'); return; }
+  if (KIND === 'gs') { GS.again(); return; }
   if (KIND === 'jg') JG.again(); else if (KIND === 'om') OM.again(); else againGo();
 };
 $('first').onclick = () => gotoMove(0);
@@ -2332,6 +2386,409 @@ const OM = (() => {
 })();
 
 
+/* ---------- 고스톱 (gostop-engine.js · gostop.js) ---------- */
+/* ---------- 고스톱 규칙 엔진 (GSE) — 화면 없음, 방장 브라우저에서만 판을 진행 ----------
+   패 번호 0~47: 월 = (id>>2)+1, 같은 달 4장. 종류 K=광 Y=열끗 T=띠 P=피 PP=쌍피.
+   인원: 2명 맞고(10장·바닥 8·7점 나기), 3명 고스톱(7장·바닥 6·3점 나기). 4명이면 매 판 1명이 광 팔고 쉼 → 3명이 침.
+   규칙: 짝 맞추기, 뻑(3뻑 승리)·뻑 먹기(자뻑 2장)·쪽·따닥·쓸 → 피 뺏기, 흔들기·폭탄(×2), 총통(시작 4장 = 승리),
+         고/스톱(1고+1, 2고+2, 3고부터 ×2씩), 피박·광박·멍박(×2), 고박(3명), 나가리(다음 판 ×2), 국진(9월 열끗)은 쌍피·열끗 중 유리한 쪽.
+   상태 G 는 JSON 으로 저장·전송할 수 있는 순수 객체. 모든 변경은 act(G, seat, action) 로만. */
+const GSE = (() => {
+  const TYPES = [null,
+    ['K', 'T', 'P', 'P'], ['Y', 'T', 'P', 'P'], ['K', 'T', 'P', 'P'], ['Y', 'T', 'P', 'P'], ['Y', 'T', 'P', 'P'], ['Y', 'T', 'P', 'P'],
+    ['Y', 'T', 'P', 'P'], ['K', 'Y', 'P', 'P'], ['Y', 'T', 'P', 'P'], ['Y', 'T', 'P', 'P'], ['K', 'PP', 'P', 'P'], ['K', 'Y', 'T', 'PP']];
+  const BAND = { 1: 'hong', 2: 'hong', 3: 'hong', 4: 'cho', 5: 'cho', 7: 'cho', 6: 'cheong', 9: 'cheong', 10: 'cheong' };
+  const month = id => (id >> 2) + 1, type = id => TYPES[month(id)][id & 3];
+  const GUKJIN = 32, BIGWANG = 44, GODORI = [4, 12, 29];           // 9월 열끗, 12월 광, 2·4·8월 열끗
+  const isPi = id => type(id) === 'P' || type(id) === 'PP';
+  const DUMMY = -1;                                                 // 폭탄 뒤 빈 패(뒤집기만)
+
+  /* 난수 (방장 브라우저) */
+  const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  /* ---------- 점수 ---------- */
+  function tally(cap, asPP) {                       // asPP: 국진을 쌍피로
+    let k = 0, y = 0, t = 0, p = 0, bi = false; const bands = { hong: 0, cheong: 0, cho: 0 }; let god = 0;
+    for (const id of cap) {
+      if (id === DUMMY) continue;
+      const ty = type(id);
+      if (id === GUKJIN && asPP) { p += 2; continue; }
+      if (ty === 'K') { k++; if (id === BIGWANG) bi = true; }
+      else if (ty === 'Y') { y++; if (GODORI.includes(id)) god++; }
+      else if (ty === 'T') { t++; const b = BAND[month(id)]; if (b) bands[b]++; }
+      else if (ty === 'P') p++; else if (ty === 'PP') p += 2;
+    }
+    const s = { kwang: k === 5 ? 15 : k === 4 ? 4 : k === 3 ? (bi ? 2 : 3) : 0, yeol: (y >= 5 ? y - 4 : 0) + (god === 3 ? 5 : 0),
+      tti: (t >= 5 ? t - 4 : 0) + (bands.hong === 3 ? 3 : 0) + (bands.cheong === 3 ? 3 : 0) + (bands.cho === 3 ? 3 : 0), pi: p >= 10 ? p - 9 : 0 };
+    s.base = s.kwang + s.yeol + s.tti + s.pi; s.k = k; s.y = y; s.t = t; s.p = p; s.god = god === 3; s.bands = bands;
+    return s;
+  }
+  function score(cap) {                             // 국진은 유리한 쪽으로
+    const a = tally(cap, false); if (!cap.includes(GUKJIN)) return a;
+    const b = tally(cap, true); return b.base > a.base ? Object.assign(b, { gukjinPP: true }) : a;
+  }
+  const withGo = (base, go) => go <= 0 ? base : go === 1 ? base + 1 : go === 2 ? base + 2 : (base + 2) * Math.pow(2, go - 2);
+
+  /* ---------- 새 판 ---------- */
+  function newRound(o) {                            // o: { n:1~4 전체 인원, names, totals, dealer, round, carry, sitter, seed }
+    const rnd = o.rnd || Math.random, N = o.n;
+    const sitter = N === 4 ? (o.round % 4) : -1;
+    const seats = [...Array(N).keys()].filter(i => i !== sitter);        // 이번 판 치는 사람(전체 번호)
+    const P = seats.length, handN = P === 2 ? 10 : 7, floorN = P === 2 ? 8 : 6;
+    let deck, floor, hands, tries = 0;
+    do {
+      deck = shuffle([...Array(48).keys()], rnd);
+      hands = seats.map(() => deck.splice(0, handN));
+      floor = deck.splice(0, floorN);
+      tries++;
+    } while (tries < 50 && [...Array(12).keys()].some(m => floor.filter(id => month(id) === m + 1).length === 4));
+    let start = seats.includes(o.dealer) ? seats.indexOf(o.dealer) : 0;
+    const G = {
+      v: 1, n: N, names: o.names.slice(), totals: (o.totals || Array(N).fill(0)).slice(), round: o.round || 0, sitter, seats,
+      th: P === 2 ? 7 : 3, hands, floor, pile: deck, cap: seats.map(() => []), go: seats.map(() => 0), last: seats.map(() => 0),
+      shake: seats.map(() => 0), ppeok: seats.map(() => 0), stacks: {}, turn: start, phase: 'play', pending: null,
+      carry: o.carry || 0, log: [], result: null, seq: 0
+    };
+    for (let m = 1; m <= 12; m++) if (floor.filter(id => month(id) === m).length === 3) G.stacks[m] = -1;   // 바닥 3장 = 주인 없는 뻑
+    for (let s = 0; s < P; s++) for (let m = 1; m <= 12; m++) if (hands[s].filter(id => month(id) === m).length === 4) {
+      finish(G, s, { kind: 'chongtong', month: m }); return G;
+    }
+    G.log.push(`${G.round + 1}판 시작 — ${seats.map(i => G.names[i]).join(' · ')}${sitter >= 0 ? ` (${G.names[sitter]} 광 팔고 쉼)` : ''}`);
+    return G;
+  }
+
+  /* ---------- 진행 ---------- */
+  const floorOf = (G, m) => G.floor.filter(id => month(id) === m);
+  const take = (G, s, ids) => { for (const id of ids) { const i = G.floor.indexOf(id); if (i >= 0) G.floor.splice(i, 1); } G.cap[s].push(...ids); };
+  function steal(G, s, n, why) {
+    let got = 0;
+    for (let o = 0; o < G.seats.length; o++) {
+      if (o === s) continue;
+      for (let k = 0; k < n; k++) {
+        const c = G.cap[o]; let i = c.findIndex(id => type(id) === 'P'); if (i < 0) i = c.findIndex(id => type(id) === 'PP');
+        if (i < 0) break; G.cap[s].push(c.splice(i, 1)[0]); got++;
+      }
+    }
+    if (got) G.log.push(`${name(G, s)} ${why} — 피 ${got}장 뺏음`);
+  }
+  const name = (G, s) => G.names[G.seats[s]];
+  const choices = (G, m) => { const f = floorOf(G, m); return f.length === 2 && type(f[0]) !== type(f[1]) ? f : null; };
+
+  /* 할 수 있는 일 */
+  function legal(G, s) {
+    if (G.result || s !== G.turn) return [];
+    if (G.phase === 'play') return G.hands[s].map(c => ({ a: 'play', c }));
+    if (G.phase === 'choose') return G.pending.options.map(f => ({ a: 'choose', f }));
+    if (G.phase === 'gostop') return [{ a: 'go' }, { a: 'stop' }];
+    return [];
+  }
+  /* 한 동작 적용. 반환 {ok, err} */
+  function act(G, s, x) {
+    if (G.result) return { ok: false, err: '판이 끝났습니다' };
+    if (s !== G.turn) return { ok: false, err: '내 차례가 아닙니다' };
+    G.seq++;
+    if (G.phase === 'gostop') {
+      if (x.a === 'go') { G.go[s]++; G.last[s] = score(G.cap[s]).base; G.log.push(`${name(G, s)} ${G.go[s]}고!`); G.phase = 'play'; nextTurn(G); return { ok: true }; }
+      if (x.a === 'stop') { finish(G, s, { kind: 'stop' }); return { ok: true }; }
+      return { ok: false, err: '고 또는 스톱을 고르세요' };
+    }
+    if (G.phase === 'choose') {
+      const P = G.pending; if (x.a !== 'choose' || !P.options.includes(x.f)) return { ok: false, err: '가져갈 바닥 패를 고르세요' };
+      G.phase = 'play'; G.pending = null;
+      if (P.stage === 'hand') { P.T.pick = x.f; return flip(G, s, P.T); }
+      take(G, s, [P.d, x.f]); return endTurn(G, s, P.T);
+    }
+    if (x.a !== 'play') return { ok: false, err: '낼 패를 고르세요' };
+    const hand = G.hands[s], hi = hand.indexOf(x.c); if (hi < 0) return { ok: false, err: '손에 없는 패입니다' };
+    hand.splice(hi, 1);
+    const T = { c: x.c, m: x.c === DUMMY ? 0 : month(x.c), F: [], took: false, bomb: false };
+    if (x.c === DUMMY) return flip(G, s, T);
+    const m = T.m; T.F = floorOf(G, m);
+    const same = hand.filter(id => id !== DUMMY && month(id) === m);
+    if (same.length === 2 && T.F.length === 1) {                                  // 폭탄
+      for (const id of same) hand.splice(hand.indexOf(id), 1);
+      take(G, s, [x.c, ...same, T.F[0]]); G.shake[s]++; hand.push(DUMMY, DUMMY); T.bomb = true; T.took = true;
+      G.log.push(`${name(G, s)} 폭탄! (${m}월)`); steal(G, s, 1, '폭탄');
+      return flip(G, s, T);
+    }
+    if (same.length === 2 && T.F.length === 0) { G.shake[s]++; G.log.push(`${name(G, s)} 흔들기 (${m}월)`); }
+    if (T.F.length === 3) {                                                       // 뻑 먹기
+      const owner = G.stacks[m]; delete G.stacks[m];
+      take(G, s, [x.c, ...T.F]); T.took = true;
+      if (owner !== undefined) steal(G, s, owner === s ? 2 : 1, owner === s ? '자뻑 먹기' : '뻑 먹기');
+      return flip(G, s, T);
+    }
+    if (T.F.length === 2 && choices(G, m)) { G.phase = 'choose'; G.pending = { stage: 'hand', T, options: T.F.slice() }; return { ok: true, choose: true }; }
+    if (T.F.length === 2) T.pick = T.F[0];
+    return flip(G, s, T);
+  }
+  function flip(G, s, T) {
+    if (!G.pile.length) { commitHand(G, s, T); return endTurn(G, s, T); }
+    const d = G.pile.pop(), md = month(d); T.d = d;
+    if (T.m && md === T.m && !T.took) {
+      if (T.F.length === 0) { G.floor.push(T.c); take(G, s, [T.c, d]); G.log.push(`${name(G, s)} 쪽!`); steal(G, s, 1, '쪽'); return endTurn(G, s, T); }
+      if (T.F.length === 1) {
+        G.floor.push(T.c, d); G.stacks[T.m] = s; G.ppeok[s]++; G.log.push(`${name(G, s)} 뻑! (${T.m}월)`);
+        if (G.ppeok[s] >= 3) { finish(G, s, { kind: 'samppeok' }); return { ok: true }; }
+        return endTurn(G, s, T);
+      }
+      if (T.F.length === 2) { G.floor.push(T.c); take(G, s, [T.c, ...T.F, d]); G.log.push(`${name(G, s)} 따닥!`); steal(G, s, 1, '따닥'); return endTurn(G, s, T); }
+    }
+    commitHand(G, s, T);
+    const Fd = floorOf(G, md);
+    if (Fd.length === 0) G.floor.push(d);
+    else if (Fd.length === 1) take(G, s, [d, Fd[0]]);
+    else if (Fd.length === 3) {
+      const owner = G.stacks[md]; delete G.stacks[md]; take(G, s, [d, ...Fd]);
+      if (owner !== undefined) steal(G, s, owner === s ? 2 : 1, owner === s ? '자뻑 먹기' : '뻑 먹기');
+    } else if (choices(G, md)) { G.phase = 'choose'; G.pending = { stage: 'flip', T, d, options: Fd.slice() }; return { ok: true, choose: true }; }
+    else take(G, s, [d, Fd[0]]);
+    return endTurn(G, s, T);
+  }
+  function commitHand(G, s, T) {
+    if (!T.m || T.took || T.done) return; T.done = true;
+    if (T.F.length === 0) G.floor.push(T.c);
+    else if (T.F.length === 1) take(G, s, [T.c, T.F[0]]);
+    else if (T.F.length === 2) take(G, s, [T.c, T.pick]);
+  }
+  function endTurn(G, s, T) {
+    if (!G.floor.length && G.pile.length) { G.log.push(`${name(G, s)} 쓸!`); steal(G, s, 1, '쓸'); }
+    const sc = score(G.cap[s]).base;
+    const handsLeft = G.hands.some(h => h.length);
+    if (sc >= G.th && sc > G.last[s]) {
+      if (!G.hands[s].length || !G.pile.length) { finish(G, s, { kind: 'stop' }); return { ok: true }; }
+      G.phase = 'gostop'; return { ok: true, gostop: true };
+    }
+    if (!handsLeft) { finish(G, -1, { kind: 'nagari' }); return { ok: true }; }
+    nextTurn(G); return { ok: true };
+  }
+  function nextTurn(G) {
+    const P = G.seats.length;
+    for (let i = 1; i <= P; i++) { const t = (G.turn + i) % P; if (G.hands[t].length) { G.turn = t; return; } }
+    finish(G, -1, { kind: 'nagari' });
+  }
+
+  /* ---------- 끝·정산 ---------- */
+  function finish(G, s, how) {
+    G.phase = 'end'; G.turn = -1;
+    const P = G.seats.length, delta = Array(G.n).fill(0), mult0 = Math.pow(2, G.carry);
+    if (how.kind === 'nagari') { G.result = { kind: 'nagari', winner: -1, delta, lines: ['나가리 — 다음 판 점수 2배'] }; G.log.push('나가리'); return; }
+    const W = s, ws = score(G.cap[W]);
+    let base, lines = [];
+    if (how.kind === 'chongtong') { base = 10; lines.push(`총통 (${how.month}월 4장) — 10점`); }
+    else if (how.kind === 'samppeok') { base = 7; lines.push('3뻑 — 7점'); }
+    else {
+      base = withGo(ws.base, G.go[W]);
+      lines.push(`광 ${ws.kwang} · 열끗 ${ws.yeol} · 띠 ${ws.tti} · 피 ${ws.pi} = ${ws.base}점${ws.gukjinPP ? ' (국진 쌍피)' : ''}`);
+      if (G.go[W]) lines.push(`${G.go[W]}고 → ${base}점`);
+    }
+    let shakeM = Math.pow(2, G.shake[W] || 0); if (G.shake[W]) lines.push(`흔들기·폭탄 ×${shakeM}`);
+    if (G.carry) lines.push(`나가리 이월 ×${mult0}`);
+    const pay = Array(P).fill(0);
+    for (let o = 0; o < P; o++) {
+      if (o === W) continue;
+      let m = mult0 * shakeM, why = [];
+      if (how.kind === 'stop') {
+        const os = score(G.cap[o]);
+        if (ws.pi > 0 && os.p < 7) { m *= 2; why.push('피박'); }
+        if (ws.kwang > 0 && os.k === 0) { m *= 2; why.push('광박'); }
+        if (ws.y >= 7) { m *= 2; why.push('멍박'); }
+      }
+      pay[o] = base * m;
+      if (why.length) lines.push(`${name(G, o)}: ${why.join('·')} ×${m / (mult0 * shakeM)}`);
+    }
+    if (P >= 3 && how.kind === 'stop') {                       // 고박: 고를 했는데 남이 나면 그 사람이 혼자 다 냄
+      const gobak = [...Array(P).keys()].find(o => o !== W && G.go[o] > 0);
+      if (gobak !== undefined) { const sum = pay.reduce((a, b) => a + b, 0); pay.fill(0); pay[gobak] = sum; lines.push(`${name(G, gobak)} 고박 — 혼자 ${sum}점`); }
+    }
+    let total = 0;
+    for (let o = 0; o < P; o++) { if (o === W) continue; delta[G.seats[o]] -= pay[o]; total += pay[o]; }
+    delta[G.seats[W]] += total;
+    for (let i = 0; i < G.n; i++) G.totals[i] += delta[i];
+    G.result = { kind: how.kind, winner: G.seats[W], seat: W, delta, base, lines };
+    G.log.push(`${G.names[G.seats[W]]} 승 — ${total}점`);
+  }
+  /* 다음 판 설정 */
+  function next(G, rnd) {
+    const r = G.result || {}, winner = r.winner >= 0 ? r.winner : G.seats[0];
+    return newRound({ n: G.n, names: G.names, totals: G.totals, dealer: winner, round: G.round + 1, carry: r.kind === 'nagari' ? G.carry + 1 : 0, rnd });
+  }
+  /* 사람마다 보는 화면 (다른 사람 패는 장수만) */
+  function view(G, who) {
+    const s = G.seats.indexOf(who);
+    return {
+      v: 1, n: G.n, names: G.names, totals: G.totals, round: G.round, sitter: G.sitter, seats: G.seats, th: G.th, me: who, mySeat: s,
+      hand: s >= 0 ? G.hands[s].slice() : [], handN: G.hands.map(h => h.length), floor: G.floor.slice(), pileN: G.pile.length,
+      cap: G.cap.map(c => c.slice()), go: G.go.slice(), shake: G.shake.slice(), ppeok: G.ppeok.slice(), stacks: Object.assign({}, G.stacks),
+      turn: G.turn, phase: G.phase, options: G.phase === 'choose' && G.turn === s ? G.pending.options.slice() : null,
+      scores: G.cap.map(c => score(c).base), carry: G.carry, log: G.log.slice(-6), result: G.result, seq: G.seq
+    };
+  }
+  return { month, type, isPi, score, tally, withGo, newRound, act, legal, next, view, DUMMY, BAND, GUKJIN };
+})();
+if (false && typeof module !== 'undefined' && module.exports) module.exports = GSE;
+
+/* ---------- 고스톱 화면·진행 (GS) — 온라인 전용 2~4명 ----------
+   방장 브라우저가 규칙 엔진(GSE)으로 판을 진행하고, 사람마다 자기 패만 담긴 화면 정보(view)를 보낸다.
+   손님은 받은 view 를 그리고, 누른 동작을 {t:'gact'} 로 방장에게 보낸다. 방장은 다시 검사해서 적용한다.
+   저장: 방장 판 hanpan-gostop-host-v1, 모든 사람 마지막 화면 hanpan-gostop-view-v1.
+   본문의 box·cv·store·KREC·toast·open·close·sStone·sEnd·NET·ui 와 net.js 의 NET.gsSend 를 쓴다. */
+const GS = (() => {
+  const KH = 'hanpan-gostop-host-v1', KV = 'hanpan-gostop-view-v1';
+  const MN = ['', '송학', '매조', '벚꽃', '흑싸리', '난초', '모란', '홍싸리', '공산', '국화', '단풍', '오동', '비'];
+  const GL = ['', '松', '梅', '櫻', '藤', '蘭', '牡', '萩', '月', '菊', '楓', '桐', '雨'];
+  let H = store.get(KH, null), V = store.get(KV, null), busy = false;
+  const tbl = $('gsTable');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* ---------- 방장: 판 진행 ---------- */
+  function hostStart(players) {
+    H = { players: players.map(p => ({ id: p.id, name: p.name })), G: null };
+    H.G = GSE.newRound({ n: players.length, names: players.map(p => p.name), round: 0, dealer: Math.floor(Math.random() * players.length) });
+    store.set(KH, H); broadcast();
+  }
+  const idx = id => H ? H.players.findIndex(p => p.id === id) : -1;
+  function broadcast() {
+    if (!H) return; store.set(KH, H);
+    H.players.forEach((p, i) => { if (p.id === NET.myId()) applyView(GSE.view(H.G, i)); else NET.gsSend({ t: 'gview', to: p.id, view: GSE.view(H.G, i) }); });
+  }
+  function resendTo(id) { const i = idx(id); if (i >= 0 && H.G) NET.gsSend({ t: 'gview', to: id, view: GSE.view(H.G, i) }); }
+  function hostAction(fromId, x) {
+    if (!H || !H.G) return;
+    const i = idx(fromId); if (i < 0) return;
+    if (x && x.a === 'next') { if (fromId === NET.myId() && H.G.result) { H.G = GSE.next(H.G); broadcast(); } return; }
+    const seat = H.G.seats.indexOf(i); if (seat < 0) return;
+    const r = GSE.act(H.G, seat, x || {});
+    if (!r.ok) { if (fromId === NET.myId()) toast(r.err); else NET.gsSend({ t: 'gerr', to: fromId, err: r.err }); return; }
+    broadcast();
+  }
+  const isHost = () => NET.role() === 'host' && NET.kind() === 'gs';
+
+  /* ---------- 모두: 받은 화면 ---------- */
+  function applyView(v) {
+    if (!v || v.v !== 1) return;
+    const prev = V; V = v; store.set(KV, V); busy = false;
+    if (prev && v.seq !== prev.seq && v.log && v.log.length) sStone();
+    if (KIND === 'gs') ui();
+    if (v.result && (!prev || !prev.result || prev.round !== v.round)) showResult();
+  }
+  function send(x) {
+    if (!V || busy) return;
+    if (isHost()) { hostAction(NET.myId(), x); return; }
+    busy = true; NET.gsSend({ t: 'gact', act: x, seq: V.seq });
+    setTimeout(() => { busy = false; }, 4000);
+  }
+
+  /* ---------- 패 그리기 ---------- */
+  function label(id) {
+    if (id < 0) return '빈패';
+    const m = GSE.month(id), t = GSE.type(id);
+    if (t === 'K') return m === 12 ? '비광' : '광';
+    if (t === 'Y') return m === 9 ? '국진' : [2, 4, 8].includes(m) ? '고도리' : '열끗';
+    if (t === 'T') { const b = GSE.BAND[m]; return b === 'hong' ? '홍단' : b === 'cheong' ? '청단' : b === 'cho' ? '초단' : '띠'; }
+    return t === 'PP' ? '쌍피' : '피';
+  }
+  function card(id, cls = '', attrs = '') {
+    if (id < 0) return `<button class="hc dummy ${cls}" ${attrs}><b>빈</b><i>·</i><span>빈 패</span></button>`;
+    const m = GSE.month(id), t = GSE.type(id), b = GSE.BAND[m] || '';
+    return `<button class="hc m${m} t${t} ${t === 'T' ? 'b' + (b || 'x') : ''} ${cls}" ${attrs} aria-label="${m}월 ${MN[m]} ${label(id)}"><b>${m}</b><i>${GL[m]}</i><span>${label(id)}</span></button>`;
+  }
+  const back = n => `<span class="hb">${n}</span>`;
+  function capGroups(cap, mine) {
+    const g = { K: [], Y: [], T: [], P: [] };
+    for (const id of cap) { const t = GSE.type(id); (t === 'PP' ? g.P : g[t]).push(id); }
+    const sc = GSE.score(cap);
+    const name = { K: '광', Y: '열끗', T: '띠', P: '피' }, cnt = { K: sc.k, Y: sc.y, T: sc.t, P: sc.p };
+    if (!mine) return Object.keys(g).map(k => `<span class="cg"><em>${name[k]}</em>${cnt[k]}</span>`).join('');
+    return Object.keys(g).map(k => `<div class="cgrp"><em>${name[k]} ${cnt[k]}</em><div class="cstack">${g[k].map(id => card(id, 'mini', 'tabindex="-1"')).join('')}</div></div>`).join('');
+  }
+
+  /* ---------- 화면 ---------- */
+  function render() {
+    const on = NET.on() && NET.kind() === 'gs';
+    if (!V || !on) {
+      tbl.innerHTML = `<div class="gsIntro"><h3>고스톱 (온라인 2~4명)</h3><p>고스톱은 온라인 전용입니다. 방장이 만든 방 코드나 초대 링크로 들어오세요.</p>
+        <p class="note">2명 맞고(7점) · 3명 고스톱(3점) · 4명은 매 판 1명이 광 팔고 쉼</p><button class="btn pri" id="gsOpenNet">온라인 대국 열기</button></div>`;
+      const b = $('gsOpenNet'); if (b) b.onclick = () => $('netBtn').click();
+      return;
+    }
+    const v = V, my = v.mySeat, P = v.seats.length, myTurn = v.turn === my && my >= 0 && !v.result;
+    const opp = v.seats.map((pi, s) => ({ pi, s })).filter(o => o.s !== my);
+    const floorBy = {}; v.floor.forEach(id => { const m = GSE.month(id); (floorBy[m] = floorBy[m] || []).push(id); });
+    const fm = new Set(v.floor.map(GSE.month));
+    const optSet = new Set(v.options || []);
+    let h = '<div class="gsOpp">';
+    for (const o of opp) {
+      h += `<div class="op ${v.turn === o.s ? 'turn' : ''}"><div class="on"><b>${esc(v.names[o.pi])}</b> <small>${v.scores[o.s]}점</small>${v.go[o.s] ? `<i class="bd">${v.go[o.s]}고</i>` : ''}${v.shake[o.s] ? `<i class="bd">흔들${v.shake[o.s] > 1 ? '×' + v.shake[o.s] : ''}</i>` : ''}${v.ppeok[o.s] ? `<i class="bd">뻑${v.ppeok[o.s]}</i>` : ''}</div>
+        <div class="oh">${back(v.handN[o.s])}<span class="ocap">${capGroups(v.cap[o.s], false)}</span></div></div>`;
+    }
+    if (v.sitter >= 0 && v.sitter !== v.me) h += `<div class="op sit"><div class="on"><b>${esc(v.names[v.sitter])}</b></div><div class="oh"><small>광 팔고 쉼</small></div></div>`;
+    h += '</div><div class="gsFloor">';
+    h += `<div class="pile">${back(v.pileN)}<small>더미</small></div><div class="fl">`;
+    Object.keys(floorBy).sort((a, b) => a - b).forEach(m => {
+      const hasOpt = floorBy[m].some(id => optSet.has(id));
+      h += `<div class="fg ${v.stacks[m] !== undefined ? 'pp' : ''} ${hasOpt ? 'ch' : ''}">${floorBy[m].map(id => card(id, optSet.has(id) ? 'opt' : '', optSet.has(id) ? `data-f="${id}"` : 'tabindex="-1"')).join('')}${v.stacks[m] !== undefined ? '<em>뻑</em>' : ''}</div>`;
+    });
+    h += '</div></div>';
+    if (my >= 0) {
+      h += `<div class="gsMyCap">${capGroups(v.cap[my], true)}</div>`;
+      h += `<div class="gsHand ${myTurn && v.phase === 'play' ? 'act' : ''}">${v.hand.map(id => card(id, (id >= 0 && fm.has(GSE.month(id)) ? 'match' : '') + (id < 0 ? ' match' : ''), myTurn && v.phase === 'play' ? `data-c="${id}"` : 'tabindex="-1"')).join('')}</div>`;
+    } else h += `<div class="gsMyCap sit"><p>이번 판은 광 팔고 쉽니다. 다음 판에 들어갑니다.</p></div>`;
+    let msg = v.result ? resultLine(v) : !myTurn ? `${esc(v.names[v.seats[v.turn]] || '')} 차례` : v.phase === 'choose' ? '가져갈 바닥 패를 고르세요 (깜빡이는 패)' : v.phase === 'gostop' ? `${v.scores[my]}점 났습니다 — 고 또는 스톱` : '낼 패를 고르세요 (테두리 = 바닥에 짝 있음)';
+    h += `<div class="gsMsg ${myTurn ? 'me' : ''}">${msg}</div>`;
+    if (myTurn && v.phase === 'gostop') h += `<div class="gsGo"><p>${v.scores[my]}점! ${v.go[my] ? `(지금 ${v.go[my]}고)` : ''}</p><div class="row"><button class="btn pri" data-a="go">고</button><button class="btn" data-a="stop">스톱</button></div></div>`;
+    tbl.innerHTML = h;
+    tbl.querySelectorAll('[data-c]').forEach(b => b.onclick = () => send({ a: 'play', c: +b.dataset.c }));
+    tbl.querySelectorAll('[data-f]').forEach(b => b.onclick = () => send({ a: 'choose', f: +b.dataset.f }));
+    tbl.querySelectorAll('[data-a]').forEach(b => b.onclick = () => send({ a: b.dataset.a }));
+  }
+  function resultLine(v) {
+    const r = v.result; if (!r) return '';
+    if (r.kind === 'nagari') return '나가리 — 다음 판 점수 2배';
+    return `${esc(v.names[r.winner])} 승 (${r.kind === 'chongtong' ? '총통' : r.kind === 'samppeok' ? '3뻑' : '스톱'}) · ${r.delta[r.winner]}점`;
+  }
+  function showResult() {
+    const v = V, r = v.result; if (!r) return;
+    sEnd();
+    $('endBig').textContent = resultLine(v).replace(/&amp;/g, '&');
+    $('endSub').innerHTML = r.lines.map(esc).join('<br>') + '<br><b>누적</b> ' + v.names.map((n, i) => `${esc(n)} ${v.totals[i] > 0 ? '+' : ''}${v.totals[i]}`).join(' · ');
+    $('againBtn').textContent = isHost() ? '다음 판' : '확인';
+    open('ovEnd');
+    const recs = store.get(KREC, []), me = v.me;
+    const key = `gs:${NET.session() && NET.session().room}:${v.round}`;
+    if (!recs.some(x => x.key === key)) {
+      recs.unshift({ key, game: 'gostop', d: new Date().toLocaleDateString('ko-KR'), opp: 'online', res: resultLine(v).replace(/<[^>]+>/g, '') + ` (나 ${r.delta[me] > 0 ? '+' : ''}${r.delta[me]})`, win: r.winner === me ? 1 : 0 });
+      store.set(KREC, recs.slice(0, 200));
+    }
+  }
+  function side() {
+    const b = $('gsSide'); if (!b) return;
+    const on = NET.on() && NET.kind() === 'gs' && V;
+    b.hidden = KIND !== 'gs' || !on; if (b.hidden) return;
+    const v = V;
+    $('gsBoard').innerHTML = v.names.map((n, i) => {
+      const s = v.seats.indexOf(i);
+      return `<tr class="${s >= 0 && v.turn === s ? 'turn' : ''}"><td>${esc(n)}${i === v.me ? ' (나)' : ''}</td><td>${i === v.sitter ? '쉼' : s >= 0 ? v.scores[s] + '점' : ''}</td><td>${v.totals[i] > 0 ? '+' : ''}${v.totals[i]}</td></tr>`;
+    }).join('');
+    $('gsInfo').textContent = `${v.round + 1}판 · ${v.seats.length === 2 ? '맞고 7점' : '고스톱 3점'} 나기${v.carry ? ` · 나가리 ×${Math.pow(2, v.carry)}` : ''}`;
+    $('gsLog').innerHTML = (v.log || []).slice().reverse().map(l => `<li>${esc(l)}</li>`).join('');
+  }
+  function uiGs() {
+    $('status').textContent = !V || !(NET.on() && NET.kind() === 'gs') ? '고스톱 — 온라인 전용' : V.result ? resultLine(V).replace(/<[^>]+>/g, '') : V.turn === V.mySeat ? '내 차례' : `${V.names[V.seats[V.turn]] || ''} 차례`;
+    render(); side();
+  }
+
+  return {
+    hostStart, hostAction, resendTo, resendAll: broadcast, applyView, ui: uiGs,
+    again() { if (isHost() && H && H.G && H.G.result) hostAction(NET.myId(), { a: 'next' }); },
+    gerr(e) { busy = false; toast(e || '할 수 없는 동작입니다'); },
+    len: () => V ? V.seq : 0, over: () => !V || !!V.result,
+    resetHost() { H = null; store.set(KH, null); }, resetView() { V = null; store.set(KV, null); },
+    hostState: () => H, cancel() {}
+  };
+})();
+
+
 /* ---------- 온라인 대국 (net.js) ---------- */
 /* ---------- 온라인 대결 (NET) ----------
    공개 MQTT 중계 서버에 웹소켓으로 붙어 방 코드 하나의 주제(topic)로 메시지를 주고받는다. 서버는 저장하지 않고 전달만 한다.
@@ -2339,7 +2796,7 @@ const OM = (() => {
    수는 {t:'mv', n:수순번호, ...} 로 보내고, 받는 쪽은 규칙 엔진으로 다시 검사해 둔다. 번호가 어긋나면 'need' → 'state' 로 판 전체를 맞춘다.
    메시지: hello · start · full · mv · need · state · dead · agree · resume · resign · timeout · bye · alive */
 const NET = (() => {
-  const PV = 3, KNET = 'hanpan-net-v1', ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const PV = 4, KNET = 'hanpan-net-v1', ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const relays = () => (Array.isArray(window.__hanpanRelays) && window.__hanpanRelays.length && window.__hanpanRelays.every(u => /^ws:\/\/(localhost|127\.0\.0\.1):\d+\//.test(u)))
     ? window.__hanpanRelays : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -2370,7 +2827,7 @@ const NET = (() => {
           connected = true; everConnected = true; retry = 0;
           clearInterval(ping); ping = setInterval(() => { try { ws.send(new Uint8Array([0xC0, 0])); } catch (x) {} }, 20000);
           clearInterval(alive); alive = setInterval(() => send({ t: 'alive' }), 15000);
-          setTimeout(() => { if (!S) return; if (!S.started && S.role === 'guest') { if (S.phase === 'accepted') send({ t: 'accept', name: S.name, setup: S.mySetup }); else if (S.phase !== 'card') hello(); } else if (S.started) { send({ t: 'need', n: curLen() }); if (S.role === 'guest') hello(); } }, 150);
+          setTimeout(() => { if (!S) return; if (!S.started && S.role === 'guest') { if (S.phase === 'accepted') send({ t: 'accept', name: S.name, setup: S.mySetup }); else if (S.phase !== 'card') hello(); } else if (S.started) { if (S.kind === 'gs') { if (S.role === 'host') GS.resendAll(); else send({ t: 'need' }); return; } send({ t: 'need', n: curLen() }); if (S.role === 'guest') hello(); } }, 150);
           statusUI();
         } else if (type === 3) { const tl = (body[0] << 8) | body[1]; onMsg(dec.decode(body.slice(2 + tl))); }
       }
@@ -2398,6 +2855,7 @@ const NET = (() => {
     if (!S || text.length > 40000) return;
     let m; try { m = JSON.parse(text); } catch (e) { return; }
     if (!m || m.v !== 1 || m.r !== S.room || typeof m.from !== 'string' || m.from === S.id || m.from.length > 20) return;
+    if (S.kind === 'gs' || (S.offer && S.offer.kind === 'gs')) { if (m.t !== 'offer') { gsMsg(m); statusUI(); return; } }
     if (S.peer && m.from !== S.peer && m.t !== 'hello') return;
     if (S.peer && m.from === S.peer) lastPeer = Date.now();
     switch (m.t) {
@@ -2410,7 +2868,8 @@ const NET = (() => {
         break;
       case 'offer':                                   // 손님: 방 정보 카드 표시
         if (S.role !== 'guest' || m.to !== S.id || S.started || S.phase !== 'probe') return;
-        if (!['go', 'jg', 'om'].includes(m.kind)) return;
+        if (!['go', 'jg', 'om', 'gs'].includes(m.kind)) return;
+        if (m.kind === 'gs') S.host = m.from;
         S.offer = { kind: m.kind, cfg: sanitize(m.kind, m.cfg), host: clean(m.host) || '방장', from: m.from }; S.phase = 'card'; persist();
         showCard(); break;
       case 'accept':                                  // 방장: 카드를 보고 [입장]을 누른 손님만 받음
@@ -2437,6 +2896,51 @@ const NET = (() => {
     }
     statusUI();
   }
+  /* ---------- 고스톱 (다인원: 방장 1 + 손님 최대 3) ----------
+     방장이 S.players 로 대기실을 관리하고, 시작하면 GS 가 판을 진행해 사람마다 'gview' 를 보낸다. 손님 동작은 'gact'. */
+  const GS_MAX = 4, gsHas = id => S.players && S.players.some(p => p.id === id);
+  const gsLobby = () => send({ t: 'lobby', names: S.players.map(p => p.name) });
+  function gsMsg(m) {
+    const host = S.role === 'host';
+    if (host) {
+      switch (m.t) {
+        case 'hello':
+          if (m.pv !== PV) { send({ t: 'full', to: m.from, why: 'old' }); return; }
+          if (S.started) { if (gsHas(m.from)) GS.resendTo(m.from); else send({ t: 'full', to: m.from }); return; }
+          if (!gsHas(m.from) && S.players.length >= GS_MAX) { send({ t: 'full', to: m.from }); return; }
+          send({ t: 'offer', to: m.from, kind: 'gs', cfg: Object.assign(pub(S.cfg), { count: S.players.length }), host: S.name }); return;
+        case 'accept':
+          if (S.started) { if (gsHas(m.from)) GS.resendTo(m.from); else send({ t: 'full', to: m.from }); return; }
+          if (!gsHas(m.from)) { if (S.players.length >= GS_MAX) { send({ t: 'full', to: m.from }); return; } S.players.push({ id: m.from, name: clean(m.name) || '손님' + S.players.length }); persist(); toast(`${clean(m.name) || '손님'} 님이 들어왔습니다`); }
+          gsLobby(); showWait(); return;
+        case 'need': if (S.started && gsHas(m.from)) GS.resendTo(m.from); return;
+        case 'gact': if (S.started && gsHas(m.from) && m.act && typeof m.act === 'object') GS.hostAction(m.from, m.act); return;
+        case 'bye': {
+          const p = S.players.find(x => x.id === m.from); if (!p) return;
+          if (!S.started) { S.players = S.players.filter(x => x.id !== m.from); persist(); gsLobby(); showWait(); }
+          toast(`${p.name} 님이 나갔습니다`); return;
+        }
+        case 'alive': return;
+      }
+      return;
+    }
+    if (m.from !== S.host) return;                    // 손님은 방장 메시지만
+    switch (m.t) {
+      case 'lobby': if (Array.isArray(m.names)) { S.lobby = m.names.slice(0, GS_MAX).map(n => clean(n)); persist(); showWait(); } return;
+      case 'gview':
+        if (m.to !== S.id || !m.view) return;
+        if (!S.started) { S.started = true; S.kind = 'gs'; S.phase = 'started'; persist(); close('ovNet'); setKind('gs'); toast('고스톱 시작!'); }
+        GS.applyView(m.view); return;
+      case 'gerr': if (m.to === S.id) GS.gerr(String(m.err || '').slice(0, 60)); return;
+      case 'full': if (m.to === S.id) { const old = m.why === 'old'; leave(true); NET.showForm(); toast(old ? '앱이 옛 판입니다 — 새로고침해 최신 판을 받은 뒤 다시 들어오세요' : '방이 이미 찼거나 대국 중입니다'); } return;
+      case 'bye': toast('방장이 방을 닫았습니다'); leave(true); return;
+    }
+  }
+  function gsBegin() {
+    if (!S || S.kind !== 'gs' || S.role !== 'host' || S.started) return;
+    if (S.players.length < 2) { toast('2명 이상 들어와야 시작할 수 있습니다'); return; }
+    S.started = true; persist(); close('ovNet'); setKind('gs'); GS.hostStart(S.players); toast(`고스톱 시작 — ${S.players.length}명`); statusUI();
+  }
   const J_SETUP = s => Janggi.SETUPS.includes(s) ? s : '마상상마';
 
   /* 방장: 진영을 정하고 시작 */
@@ -2454,6 +2958,7 @@ const NET = (() => {
     c = c || {};
     const time = [0, 10, 20, 30, 60].includes(c.time) ? c.time : 0, aiAllowed = false, title = clean20(c.title);
     if (kind === 'om') return { time, aiAllowed, title };
+    if (kind === 'gs') return { aiAllowed, title, count: Number.isInteger(c.count) && c.count >= 1 && c.count <= 4 ? c.count : 1 };
     if (kind === 'go') return { size: [9, 13, 19].includes(c.size) ? c.size : 9, komi: [0, .5, 5.5, 6.5, 7.5].includes(c.komi) ? c.komi : 6.5, time, aiAllowed, title };
     return { sc: J_SETUP(c.sc), sh: J_SETUP(c.sh), time, mySetup: J_SETUP(c.mySetup), aiAllowed, title };
   }
@@ -2521,11 +3026,13 @@ const NET = (() => {
     const box = $('netBox'); if (!box) return;
     box.hidden = !S;
     if (!S) return;
+    const gs = S.kind === 'gs';
     const peerOk = S.peer && !S.peerLeft && Date.now() - lastPeer < 45000;
     const conn = !connected ? (everConnected ? '다시 연결하는 중…' : (retry >= 4 ? '연결 실패 — 미리보기 창·회사망에서는 막힐 수 있습니다' : '중계 서버에 연결하는 중…'))
+      : gs ? (!S.started ? (S.role === 'host' ? `참가 ${S.players.length}/${GS_MAX}명 — [대국 시작]을 누르세요` : '방장이 시작하기를 기다리는 중…') : '고스톱 대국 중')
       : !S.started ? '상대를 기다리는 중…' : peerOk ? `${S.peerName || '상대'} 연결됨` : `${S.peerName || '상대'} 응답 없음`;
     $('netTxt').textContent = `방 ${S.room} · ${conn}`;
-    $('netDot').className = 'dot ' + (connected && (!S.started || peerOk) ? 'on' : 'off');
+    $('netDot').className = 'dot ' + (connected && (!S.started || peerOk || gs) ? 'on' : 'off');
     const na = $('netAssist');
     na.hidden = true; na.textContent = '';
     ruleBadge($('netRuleBadge'));
@@ -2547,18 +3054,19 @@ const NET = (() => {
     $('netForm').hidden = true; $('netWait').hidden = true; $('netCard').hidden = false;
     $('cTitle').textContent = c.title || `${o.host}의 방`;
     $('cMeta').textContent = `방 코드 ${S.room} · 방장 ${o.host}`;
-    $('cGame').textContent = o.kind === 'go' ? `바둑 · ${c.size}줄` : o.kind === 'om' ? '오목 · 15줄' : '장기';
+    $('cGame').textContent = o.kind === 'go' ? `바둑 · ${c.size}줄` : o.kind === 'om' ? '오목 · 15줄' : o.kind === 'gs' ? `고스톱 · 지금 ${c.count}명 / 최대 ${GS_MAX}명` : '장기';
     ruleBadge($('cRule'), false);
-    $('cRows').innerHTML = (o.kind === 'go' ? [['덤', String(c.komi)], ['초읽기', timeTxt(c.time)]] : o.kind === 'om' ? [['규칙', '자유 오목 (5목 이상 승)'], ['초읽기', timeTxt(c.time)]] : [['초읽기', timeTxt(c.time)], ['내 상차림', S.mySetup]])
-      .concat([['진영', '시작할 때 무작위'], ['무르기', '없음']]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v.replace(/[&<>]/g, '')}</dd></div>`).join('');
-    $('cNote').textContent = '[입장]을 누르면 진영(돌 색)이 무작위로 정해지고 바로 대국이 시작됩니다.';
+    $('cRows').innerHTML = (o.kind === 'go' ? [['덤', String(c.komi)], ['초읽기', timeTxt(c.time)]] : o.kind === 'om' ? [['규칙', '자유 오목 (5목 이상 승)'], ['초읽기', timeTxt(c.time)]] : o.kind === 'gs' ? [['인원', '2명 맞고 · 3명 고스톱 · 4명 광 팔기'], ['점수', '점수만 표시']] : [['초읽기', timeTxt(c.time)], ['내 상차림', S.mySetup]])
+      .concat(o.kind === 'gs' ? [['순서', '시작할 때 무작위'], ['무르기', '없음']] : [['진영', '시작할 때 무작위'], ['무르기', '없음']]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v.replace(/[&<>]/g, '')}</dd></div>`).join('');
+    $('cNote').textContent = o.kind === 'gs' ? '[입장]하면 대기실에 들어가고, 방장이 [대국 시작]을 누르면 시작합니다.' : '[입장]을 누르면 진영(돌 색)이 무작위로 정해지고 바로 대국이 시작됩니다.';
     open('ovNet');
   }
   function enter() {
     if (!S || S.phase !== 'card') return;
     S.phase = 'accepted'; persist(); send({ t: 'accept', name: S.name, setup: S.mySetup });
     $('netCard').hidden = true; $('netWait').hidden = false; $('netCode').textContent = S.room; $('netRole').textContent = '입장 요청을 보냈습니다';
-    ruleBadge($('netWaitRule'), false); $('netWaitTxt').textContent = '방장 쪽에서 대국을 시작하는 중…';
+    ruleBadge($('netWaitRule'), false); $('netWaitTxt').textContent = S.offer && S.offer.kind === 'gs' ? '대기실에 들어가는 중…' : '방장 쪽에서 대국을 시작하는 중…';
+    if (S.offer && S.offer.kind === 'gs') { S.kind = 'gs'; persist(); showWait(); }
   }
   /* 방 만들기 — 방장 모드(개발자·운영자용)에서만. 일반 사용자는 초대 코드·링크로 들어오기만 한다.
      방장 모드는 온라인 창에서 개발자 암호를 맞게 넣으면 그 브라우저에만 켜진다(localStorage). 끄기: [방장 모드 끄기] 또는 ?host=off.
@@ -2569,10 +3077,11 @@ const NET = (() => {
   function create(o) {
     if (!hostMode()) { toast('방 만들기는 쓸 수 없습니다 — 받은 초대 코드나 링크로 들어와 주세요'); return false; }
     o = o || {};
-    const kind = ['jg', 'om'].includes(o.kind) ? o.kind : 'go', setup = J_SETUP(o.setup);
+    const kind = ['jg', 'om', 'gs'].includes(o.kind) ? o.kind : 'go', setup = J_SETUP(o.setup);
     leave(true);
     S = { room: rnd(6), id: rnd(10, 'abcdefghijkmnpqrstuvwxyz23456789'), role: 'host', name: clean(o.name) || '방장', kind,
       cfg: sanitize(kind, { size: o.size, komi: o.komi, time: o.time, title: o.title, sc: setup, sh: setup, mySetup: setup }), started: false, phase: 'host' };
+    if (kind === 'gs') { S.players = [{ id: S.id, name: S.name }]; GS.resetHost(); GS.resetView(); }
     persist(); retry = 0; everConnected = false; connect(); showWait(); open('ovNet'); statusUI();
     return true;
   }
@@ -2588,10 +3097,18 @@ const NET = (() => {
     $('netRole').textContent = S.role === 'host' ? '이 코드나 초대 링크를 상대에게 보내 주세요' : '방 정보를 받는 중입니다';
     ruleBadge($('netWaitRule'));
     $('nLink').hidden = S.role !== 'host';
+    const gs = S.kind === 'gs', lob = $('netLobby'), sb = $('gsStartBtn');
+    lob.hidden = !gs; sb.hidden = !(gs && S.role === 'host');
+    if (gs) {
+      const names = S.role === 'host' ? S.players.map(p => p.name) : (S.lobby || []);
+      lob.innerHTML = names.map((n, i) => `<li>${i === 0 ? '👑 ' : ''}${String(n).replace(/[&<>]/g, '')}</li>`).join('');
+      if (S.role === 'host') { $('netRole').textContent = `코드나 초대 링크를 보내 주세요 (최대 ${GS_MAX}명). 다 모이면 [대국 시작]`; sb.disabled = S.players.length < 2; sb.textContent = `대국 시작 (${S.players.length}명)`; }
+      else if (S.phase === 'accepted') $('netRole').textContent = '입장했습니다 — 방장이 시작하기를 기다리는 중';
+    }
   }
   function leave(silent) {
     if (!S) return;
-    if (S.started && !silent) {
+    if (S.started && !silent && S.kind !== 'gs') {
       const over = S.kind === 'go' ? !!game.result : S.kind === 'om' ? OM.over() : JG.over();
       if (!over) { send({ t: 'resign' }); if (S.kind === 'go') { mode = 'play'; game.resign(S.me); endGame(); } else if (S.kind === 'om') OM.remoteEnd('resign', S.me); else JG.remoteEnd('resign', S.me); }
     }
@@ -2599,6 +3116,7 @@ const NET = (() => {
     if (S.kind === 'go' && cfg.opp === 'online') { cfg.opp = 'human'; save(); }
     if (S.kind === 'jg') JG.offline();
     if (S.kind === 'om') OM.offline();
+    if (S.kind === 'gs') { GS.resetHost(); GS.resetView(); }
     S = null; store.set(KNET, null); agreeMe = agreeThem = null; ASSIST.reset(); statusUI(); ui();
   }
   /* ---------- 다른 화면이 부르는 함수 ---------- */
@@ -2609,12 +3127,13 @@ const NET = (() => {
     resign() { send({ t: 'resign' }); },
     aiAllowed: () => false, enter,
     /* 방장 전용 AI 도움: 방장 모드(암호) + 이 방의 방장 + 대국 중. 손님(guest)은 항상 false */
-    assistAllowed: () => !!(S && S.started && S.role === 'host' && hostMode()),
+    assistAllowed: () => !!(S && S.started && S.role === 'host' && S.kind !== 'gs' && hostMode()),
     markAssist() {},
     assistNote() { return ''; }, timeout() { send({ t: 'timeout' }); },
     dead(list) { agreeMe = agreeThem = null; send({ t: 'dead', list }); },
     agree() { agreeMe = hashDead(); send({ t: 'agree', h: agreeMe }); checkAgree(); },
     resume() { agreeMe = agreeThem = null; send({ t: 'resume' }); },
+    gsSend: o => send(o), myId: () => S && S.id, gsBegin,
     create, join, leave, statusUI, hostMode, setHostMode, resumeSession() { if (S) { retry = 0; connect(); statusUI(); } },
     session: () => S, showCard, showWait: () => S && showWait(), showForm() { $('netForm').hidden = false; $('netWait').hidden = true; $('netCard').hidden = true; }
   };
@@ -2669,6 +3188,7 @@ function syncNetForm() {
   $('nCreate').hidden = m !== 'create'; $('nJoin').hidden = m !== 'join';
   const nk = segVal('nKind') || 'go';
   $('nGo').hidden = m !== 'create' || nk !== 'go';
+  $('nTm').closest('.fld').hidden = m === 'create' && nk === 'gs';
   $('nSetupF').hidden = m === 'create' && nk !== 'jg';
   $('nGoBtn').textContent = m === 'create' ? '방 만들기' : '방 정보 보기';
   $('netNote').textContent = m === 'create'
@@ -2706,6 +3226,7 @@ $('nGoBtn').onclick = () => {
   NET.join(code, name, $('nSetup').value);
 };
 $('cEnter').onclick = () => NET.enter();
+$('gsStartBtn').onclick = () => NET.gsBegin();
 $('cCancel').onclick = () => { NET.leave(true); NET.showForm(); syncNetForm(); };
 $('nCancel').onclick = () => { NET.leave(true); NET.showForm(); syncNetForm(); };
 const copyText = (t, ok) => { if (!navigator.clipboard) { toast(t); return; } navigator.clipboard.writeText(t).then(() => toast(ok), () => toast(t)); };
@@ -2730,7 +3251,7 @@ const COACH = (() => {
   const o = Object.assign({ on: false, moves: true, map: true, panel: false }, store.get(KC, {}));
   let key = '', data = null, busy = false, tk = 0, timer = 0;
   const offline = () => !(NET.on() || NET.waiting());
-  const allowed = () => Boolean(o.panel) && offline() && KIND !== 'om';   // 오목은 코치 없음     // 패널을 켰고, 온라인 대국 중이 아닐 때만 표시·분석
+  const allowed = () => Boolean(o.panel) && offline() && KIND !== 'om' && KIND !== 'gs';   // 오목·고스톱은 코치 없음     // 패널을 켰고, 온라인 대국 중이 아닐 때만 표시·분석
   const saveO = () => store.set(KC, o);
   /* 지금 보이는 판 */
   function pos() {
@@ -2844,7 +3365,7 @@ const COACH = (() => {
   /* 패널 보이기/숨기기: 로고 1.5초 안에 5번 누르기, 로고 1.5초 길게 누르기, Ctrl+Shift+A (내 브라우저에만 저장) */
   function togglePanel() {
     if (!offline()) { toast('온라인 대국 중에는 AI 코치를 쓸 수 없습니다'); render(); return; }
-    if (KIND === 'om') { toast('오목에서는 AI 코치를 쓸 수 없습니다'); render(); return; }
+    if (KIND === 'om' || KIND === 'gs') { toast(KIND === 'om' ? '오목에서는 AI 코치를 쓸 수 없습니다' : '고스톱에서는 AI 코치를 쓸 수 없습니다'); render(); return; }
     o.panel = !o.panel; saveO(); key = ''; data = null; tk++; busy = false;
     toast(o.panel ? 'AI 코치 메뉴를 표시했습니다' : 'AI 코치 메뉴를 숨겼습니다');
     render(); schedule(); draw();
