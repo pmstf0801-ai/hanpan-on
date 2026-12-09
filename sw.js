@@ -1,5 +1,5 @@
 /* 한판 ON 오프라인 지원: 온라인이면 항상 새 index.html 을 받고, 끊겼을 때만 저장본을 쓴다. */
-const CACHE = 'hanpan-on-v0.4.2';
+const CACHE = 'hanpan-on-v0.4.3';
 const FILES = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

@@ -139,6 +139,7 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
       <div class="netl"><span class="dot off" id="netDot"></span><span id="netTxt">온라인</span></div>
       <span class="rbadge" id="netRuleBadge" hidden></span>
       <p class="hint" id="netAssist" hidden></p>
+      <div class="row" id="asRow" hidden><button class="btn" id="asHint">AI 추천 수</button><button class="btn" id="asAuto" aria-pressed="false">AI에게 맡기기</button></div>
       <div class="row"><button class="btn" id="netCopy2">코드 복사</button><button class="btn warn" id="netLeave">나가기</button></div>
     </div>
 
@@ -332,7 +333,7 @@ details p,details li{font-size:14px;color:var(--ink)}
     <li>온라인 대국은 <b>받은 초대 코드나 초대 링크로 들어가는 방식</b>입니다. 방은 운영자(방장)가 만들어 코드를 나눠 줍니다.</li>
     <li>초대 링크를 열면 [온라인 대국] 창이 코드가 채워진 채로 열립니다. 코드만 받았다면 [메뉴] → [온라인 대국 (방 들어가기)]에서 6자리 코드를 넣으세요.</li>
     <li>이름(장기는 내 상차림도)을 넣고 [방 정보 보기]를 누르면 「방 정보」 카드(종목·설정·규칙)가 뜹니다. 확인한 뒤 [입장]을 눌러야 들어가며, 진영(돌 색)은 이때 무작위로 정해져 대국이 시작됩니다.</li>
-    <li>온라인 방은 모두 「AI 도움 없음」입니다. AI 추천·AI 코치는 온라인 대국 중에 쓸 수 없습니다.</li>
+    <li>AI 코치는 온라인 대국 중에 쓸 수 없습니다.</li>
     <li>내 차례에만 둘 수 있고, 초읽기는 각자 자기 차례만 잽니다. 무르기는 없습니다. [기권]은 두 번 누르면 됩니다.</li>
     <li>바둑 계가: 두 사람이 연달아 패스하면 방장 쪽에서 사석을 추정해 보여 줍니다. 누구든 무리를 눌러 고칠 수 있고, 두 사람 모두 [계가 확정]을 누르면 끝납니다.</li>
     <li>연결이 끊기면 자동으로 다시 붙어 판을 맞춥니다. 앱을 닫았다 열어도 같은 방으로 돌아옵니다. 그만두려면 옆 패널의 [나가기]를 두 번 누르세요(진행 중이면 기권 처리).</li>
@@ -1088,7 +1089,7 @@ if (false && typeof module !== 'undefined') module.exports = { JanggiAI };
 </script>
 <script>
 {
-const APP = { name: '한판 ON', ver: 'v0.4.2', date: '2026-12-09', build: 'b84b54e3', dev: '정영운' };
+const APP = { name: '한판 ON', ver: 'v0.4.3', date: '2026-12-09', build: '242b4aee', dev: '정영운' };
 const KEY = 'baduk-hanpan-game-v1', KREC = 'baduk-hanpan-records-v1', KOPT = 'baduk-hanpan-opts-v1', KKIND = 'hanpan-kind-v1', KNAME = 'hanpan-netname-v1';
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -1291,6 +1292,10 @@ function drawGo() {
       ctx.restore();
     }
   }
+  if (ASSIST.hint != null && ASSIST.hint >= 0 && view === null && !b[ASSIST.hint] && NET.assistAllowed()) {
+    const [x, y] = ptG(ASSIST.hint); ctx.fillStyle = 'rgba(26,86,166,.85)'; ctx.beginPath(); ctx.arc(x, y, rad * .8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(cell * .34)}px "IBM Plex Sans KR",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('AI', x, y + 1);
+  }
   COACH.drawGo(ctx, ptG, cell, b);
 }
 function pointGo(e) {
@@ -1332,7 +1337,7 @@ function passGo() {
 function afterGo(humanPassed) {
   save(); ui();
   if (game.passedTwice()) { startScore(); return; }
-  clockStart(); maybeAIGo(humanPassed); ASSIST.tick();
+  ASSIST.hint = null; clockStart(); maybeAIGo(humanPassed); ASSIST.tick();
 }
 function undoGo() {
   if (NET.on() || NET.waiting()) { toast('온라인 대국에서는 무르기를 쓸 수 없습니다'); return; }
@@ -1574,71 +1579,60 @@ function goImport(j) {
 function goSetDead(list) { if (game.result) return; mode = 'score'; view = null; clockStop(); dead = new Set(list); save(); ui(); }
 function goResume() { mode = 'play'; dead = new Set(); save(); ui(); clockStart(); }
 
-/* ---------- 온라인 AI 도움: 이 판에서는 쓰지 않음 (방 규칙 「AI 도움 없음」 고정) ---------- */
-/* ---------- 온라인 AI 도움: 방장 모드(개발자)만 표시, 상대방 비노출 ---------- */
+/* ---------- 온라인 AI 도움: 방장 전용 ----------
+   쓸 수 있는 조건 NET.assistAllowed() = 방장 모드(암호) + 이 방의 방장 + 대국 중. 손님은 항상 거짓.
+   손님 화면에는 버튼 줄(asRow)이 뜨지 않고 run()·tick() 도 첫 줄에서 돌아간다. 상대에게 보내는 메시지·전적 기록은 없다. */
 const ASSIST = {
-  auto: false,
-  busy: false,
-  hint: null,
+  auto: false, busy: false, hint: null,
   reset() {
-    this.auto = false;
-    this.busy = false;
-    this.hint = null;
-    const b = $('asAuto');
-    if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); }
+    this.auto = false; this.busy = false; this.hint = null;
+    const b = $('asAuto'); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.textContent = 'AI에게 맡기기'; }
     this.ui();
   },
   tick() {
-    if (!NET.on() || !NET.hostMode()) return;
-    if (this.auto && !this.busy) this.run(true);
+    if (!NET.assistAllowed()) { if (this.auto || this.hint != null) this.reset(); return; }
+    if (this.auto && !this.busy) setTimeout(() => this.run(true), 250);
   },
   ui() {
-    const row = $('asRow'), asEl = $('netAssist');
-    const canUse = !!(NET.on() && NET.hostMode());
-    if (row) row.hidden = !canUse;
-    if (asEl) asEl.hidden = true;
-    if (!canUse) { this.auto = false; this.hint = null; return; }
+    const row = $('asRow'), can = NET.assistAllowed();
+    if (row) row.hidden = !can;
+    if (!can) { this.auto = false; this.hint = null; return; }
     const bAuto = $('asAuto'), bHint = $('asHint');
-    if (bAuto) {
-      bAuto.classList.toggle('on', this.auto);
-      bAuto.setAttribute('aria-pressed', String(this.auto));
-      bAuto.disabled = this.busy;
-    }
+    if (bAuto) { bAuto.classList.toggle('on', this.auto); bAuto.setAttribute('aria-pressed', String(this.auto)); bAuto.textContent = this.auto ? 'AI에게 맡기는 중' : 'AI에게 맡기기'; }
     if (bHint) bHint.disabled = this.busy;
   },
+  myTurn() {
+    if (!NET.on()) return false;
+    if (NET.kind() === 'jg') return JG.myTurnOnline();
+    return mode === 'play' && view === null && !game.result && !NET.blocks(game.toPlay);
+  },
   async run(playMove) {
-    if (!NET.on() || !NET.hostMode() || this.busy) return;
-    const isJg = KIND === 'jg' || NET.kind() === 'jg';
-    if (!isJg && (mode !== 'play' || view !== null || game.result || aiBusy || NET.blocks(game.toPlay))) return;
+    if (!NET.assistAllowed() || this.busy) return;
+    if (!this.myTurn()) { if (!playMove) toast('내 차례에만 쓸 수 있습니다'); return; }
     this.busy = true; this.ui();
     try {
-      if (!isJg) {
+      if (NET.kind() === 'jg') {
+        const r = await job({ type: 'jthink', state: JG.stateForAI(), opts: { ms: 1500, level: 'normal', seed: Date.now() } });
+        if (!NET.assistAllowed() || !this.myTurn() || !r) return;
+        if (playMove) { this.busy = false; JG.playAuto(r.from, r.to); }
+        else if (r.from >= 0) { JG.setHint(r.from, r.to); toast('AI 추천 수를 파란 화살표로 표시했습니다'); }
+        else toast('AI 추천: 한수 쉼');
+      } else {
         const st = { size: game.size, board: game.board, toPlay: game.toPlay, ko: game.ko, komi: game.komi };
-        const r = await job({ type: 'think', state: st, opts: { ms: LV[cfg.level] || 1200, level: cfg.level } });
-        if (!NET.on() || !NET.hostMode()) return;
-        if (playMove) {
-          if (r && r.move >= 0) playGo(r.move);
-          else passGo();
-        } else if (r && r.move >= 0) {
-          this.hint = r.move;
-          toast(`AI 추천: ${COLS[r.move % game.size]}${game.size - ((r.move / game.size) | 0)}`);
-        } else {
-          toast('AI 추천: 패스');
-        }
-      } else if (typeof JG !== 'undefined' && typeof JG.assistMove === 'function') {
-        await JG.assistMove(playMove);
+        const r = await job({ type: 'think', state: st, opts: { ms: 1200, level: 'normal' } });
+        if (!NET.assistAllowed() || !this.myTurn() || !r) return;
+        if (playMove) { this.busy = false; if (r.move >= 0) playGo(r.move); else passGo(); }
+        else if (r.move >= 0) { this.hint = r.move; drawGo(); toast(`AI 추천: ${COLS[r.move % game.size]}${game.size - ((r.move / game.size) | 0)}`); }
+        else toast('AI 추천: 패스');
       }
-    } finally {
-      this.busy = false;
-      this.ui();
-    }
+    } finally { this.busy = false; this.ui(); }
   }
 };
-if ($('asHint')) $('asHint').onclick = () => ASSIST.run(false);
-if ($('asAuto')) $('asAuto').onclick = () => {
-  if (!NET.on() || !NET.hostMode()) return;
-  ASSIST.auto = !ASSIST.auto;
-  ASSIST.ui();
+$('asHint').onclick = () => ASSIST.run(false);
+$('asAuto').onclick = () => {
+  if (!NET.assistAllowed()) return;
+  ASSIST.auto = !ASSIST.auto; ASSIST.ui();
+  toast(ASSIST.auto ? 'AI에게 맡겼습니다 — 내 차례마다 AI가 둡니다' : 'AI에게 맡기기를 껐습니다');
   if (ASSIST.auto) ASSIST.tick();
 };
 
@@ -2178,8 +2172,6 @@ const NET = (() => {
     if (m.n > n) { send({ t: 'need', n }); return; }      // 빠진 수가 있음
     if (S.kind === 'go') { if (!(m.p === -1 || okInt(m.p, 0, 360))) return; goRemote(m.p); }
     else { if (!(m.f === -1 || (okInt(m.f, 0, 89) && okInt(m.to, 0, 89)))) return; JG.remote(m.f, m.to); }
-    if (typeof ASSIST !== 'undefined' && ASSIST.tick) ASSIST.tick();
-}
   }
   function sendState() {
     if (!S || !S.started) return;
@@ -2225,7 +2217,7 @@ const NET = (() => {
     $('netDot').className = 'dot ' + (connected && (!S.started || peerOk) ? 'on' : 'off');
     const na = $('netAssist');
     na.hidden = true; na.textContent = '';
-    const rb = $('netRuleBadge'); if (S.started || S.role === 'host') { rb.hidden = false; ruleBadge(rb, false); } else rb.hidden = true;
+    ruleBadge($('netRuleBadge'));
     ASSIST.ui();
     const w = $('netWait'); if (w) { $('netWaitTxt').textContent = conn; }
   }
@@ -2237,7 +2229,7 @@ const NET = (() => {
   let probeT = 0;
   const pub = c => { const o = Object.assign({}, c, { aiAllowed: false }); delete o.mySetup; return o; };
   const timeTxt = t => t ? `${t}초` : '없음';
-  function ruleBadge(el, allowed) { el.className = 'rbadge no'; el.textContent = 'AI 도움 없음'; }
+  function ruleBadge(el) { el.className = 'rbadge no'; el.textContent = ''; el.hidden = true; }   // AI 관련 규칙 배지는 표시하지 않음
   /* 손님: 방 정보 카드 */
   function showCard() {
     const o = S.offer, c = o.cfg;
@@ -2248,7 +2240,7 @@ const NET = (() => {
     ruleBadge($('cRule'), false);
     $('cRows').innerHTML = (o.kind === 'go' ? [['덤', String(c.komi)], ['초읽기', timeTxt(c.time)]] : [['초읽기', timeTxt(c.time)], ['내 상차림', S.mySetup]])
       .concat([['진영', '시작할 때 무작위'], ['무르기', '없음']]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v.replace(/[&<>]/g, '')}</dd></div>`).join('');
-    $('cNote').textContent = '이 방에서는 AI 도움을 쓸 수 없습니다. 두 사람 모두 직접 둡니다.';
+    $('cNote').textContent = '[입장]을 누르면 진영(돌 색)이 무작위로 정해지고 바로 대국이 시작됩니다.';
     open('ovNet');
   }
   function enter() {
@@ -2283,7 +2275,7 @@ const NET = (() => {
   function showWait() {
     $('netForm').hidden = true; $('netCard').hidden = true; $('netWait').hidden = false; $('netCode').textContent = S.room;
     $('netRole').textContent = S.role === 'host' ? '이 코드나 초대 링크를 상대에게 보내 주세요' : '방 정보를 받는 중입니다';
-    const rb = $('netWaitRule'); rb.hidden = S.role !== 'host'; if (S.role === 'host') ruleBadge(rb, false);
+    ruleBadge($('netWaitRule'));
     $('nLink').hidden = S.role !== 'host';
   }
   function leave(silent) {
@@ -2304,6 +2296,8 @@ const NET = (() => {
     move(payload) { if (S && S.started) send(Object.assign({}, payload, { t: 'mv', k: S.kind, n: curLen() - 1 })); },
     resign() { send({ t: 'resign' }); },
     aiAllowed: () => false, enter,
+    /* 방장 전용 AI 도움: 방장 모드(암호) + 이 방의 방장 + 대국 중. 손님(guest)은 항상 false */
+    assistAllowed: () => !!(S && S.started && S.role === 'host' && hostMode()),
     markAssist() {},
     assistNote() { return ''; }, timeout() { send({ t: 'timeout' }); },
     dead(list) { agreeMe = agreeThem = null; send({ t: 'dead', list }); },
@@ -2366,8 +2360,8 @@ function syncNetForm() {
   $('nSetupF').hidden = m === 'create' && !jg;
   $('nGoBtn').textContent = m === 'create' ? '방 만들기' : '방 정보 보기';
   $('netNote').textContent = m === 'create'
-    ? '방장 모드입니다. 진영(돌 색)은 상대가 입장할 때 무작위로 정해집니다. 공개 중계 서버를 쓰므로 방 코드를 아는 사람은 수를 볼 수 있습니다. 온라인 대국에는 무르기와 AI 도움이 없습니다.'
-    : '받은 6자리 방 코드를 넣거나 초대 링크로 들어오세요. 방 정보 카드를 확인하고 [입장]을 누르면 대국이 시작되고, 진영(돌 색)은 무작위로 정해집니다. 온라인 대국에는 무르기와 AI 도움이 없습니다.';
+    ? '방장 모드입니다. 진영(돌 색)은 상대가 입장할 때 무작위로 정해집니다. 공개 중계 서버를 쓰므로 방 코드를 아는 사람은 수를 볼 수 있습니다. 온라인 대국에는 무르기가 없습니다. 대국이 시작되면 옆 패널에 [AI 추천 수]·[AI에게 맡기기]가 나옵니다(방장 화면에만 표시).'
+    : '받은 6자리 방 코드를 넣거나 초대 링크로 들어오세요. 방 정보 카드를 확인하고 [입장]을 누르면 대국이 시작되고, 진영(돌 색)은 무작위로 정해집니다. 온라인 대국에는 무르기가 없습니다.';
 }
 function openNet(code) {
   close('ovMenu');
