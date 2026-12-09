@@ -1088,7 +1088,7 @@ if (false && typeof module !== 'undefined') module.exports = { JanggiAI };
 </script>
 <script>
 {
-const APP = { name: '한판 ON', ver: 'v0.4.2', date: '2026-12-09', build: 'a4db73a3', dev: '정영운' };
+const APP = { name: '한판 ON', ver: 'v0.4.2', date: '2026-12-09', build: 'b84b54e3', dev: '정영운' };
 const KEY = 'baduk-hanpan-game-v1', KREC = 'baduk-hanpan-records-v1', KOPT = 'baduk-hanpan-opts-v1', KKIND = 'hanpan-kind-v1', KNAME = 'hanpan-netname-v1';
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -1332,7 +1332,7 @@ function passGo() {
 function afterGo(humanPassed) {
   save(); ui();
   if (game.passedTwice()) { startScore(); return; }
-  clockStart(); maybeAIGo(humanPassed);
+  clockStart(); maybeAIGo(humanPassed); ASSIST.tick();
 }
 function undoGo() {
   if (NET.on() || NET.waiting()) { toast('온라인 대국에서는 무르기를 쓸 수 없습니다'); return; }
@@ -1575,7 +1575,72 @@ function goSetDead(list) { if (game.result) return; mode = 'score'; view = null;
 function goResume() { mode = 'play'; dead = new Set(); save(); ui(); clockStart(); }
 
 /* ---------- 온라인 AI 도움: 이 판에서는 쓰지 않음 (방 규칙 「AI 도움 없음」 고정) ---------- */
-const ASSIST = { reset() {}, tick() {}, ui() { const r = $('asRow'); if (r) r.hidden = true; const a = $('netAssist'); if (a) a.hidden = true; } };
+/* ---------- 온라인 AI 도움: 방장 모드(개발자)만 표시, 상대방 비노출 ---------- */
+const ASSIST = {
+  auto: false,
+  busy: false,
+  hint: null,
+  reset() {
+    this.auto = false;
+    this.busy = false;
+    this.hint = null;
+    const b = $('asAuto');
+    if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); }
+    this.ui();
+  },
+  tick() {
+    if (!NET.on() || !NET.hostMode()) return;
+    if (this.auto && !this.busy) this.run(true);
+  },
+  ui() {
+    const row = $('asRow'), asEl = $('netAssist');
+    const canUse = !!(NET.on() && NET.hostMode());
+    if (row) row.hidden = !canUse;
+    if (asEl) asEl.hidden = true;
+    if (!canUse) { this.auto = false; this.hint = null; return; }
+    const bAuto = $('asAuto'), bHint = $('asHint');
+    if (bAuto) {
+      bAuto.classList.toggle('on', this.auto);
+      bAuto.setAttribute('aria-pressed', String(this.auto));
+      bAuto.disabled = this.busy;
+    }
+    if (bHint) bHint.disabled = this.busy;
+  },
+  async run(playMove) {
+    if (!NET.on() || !NET.hostMode() || this.busy) return;
+    const isJg = KIND === 'jg' || NET.kind() === 'jg';
+    if (!isJg && (mode !== 'play' || view !== null || game.result || aiBusy || NET.blocks(game.toPlay))) return;
+    this.busy = true; this.ui();
+    try {
+      if (!isJg) {
+        const st = { size: game.size, board: game.board, toPlay: game.toPlay, ko: game.ko, komi: game.komi };
+        const r = await job({ type: 'think', state: st, opts: { ms: LV[cfg.level] || 1200, level: cfg.level } });
+        if (!NET.on() || !NET.hostMode()) return;
+        if (playMove) {
+          if (r && r.move >= 0) playGo(r.move);
+          else passGo();
+        } else if (r && r.move >= 0) {
+          this.hint = r.move;
+          toast(`AI 추천: ${COLS[r.move % game.size]}${game.size - ((r.move / game.size) | 0)}`);
+        } else {
+          toast('AI 추천: 패스');
+        }
+      } else if (typeof JG !== 'undefined' && typeof JG.assistMove === 'function') {
+        await JG.assistMove(playMove);
+      }
+    } finally {
+      this.busy = false;
+      this.ui();
+    }
+  }
+};
+if ($('asHint')) $('asHint').onclick = () => ASSIST.run(false);
+if ($('asAuto')) $('asAuto').onclick = () => {
+  if (!NET.on() || !NET.hostMode()) return;
+  ASSIST.auto = !ASSIST.auto;
+  ASSIST.ui();
+  if (ASSIST.auto) ASSIST.tick();
+};
 
 /* ---------- 새 대국 창 (바둑) ---------- */
 function fillHandicap() {
@@ -2113,6 +2178,8 @@ const NET = (() => {
     if (m.n > n) { send({ t: 'need', n }); return; }      // 빠진 수가 있음
     if (S.kind === 'go') { if (!(m.p === -1 || okInt(m.p, 0, 360))) return; goRemote(m.p); }
     else { if (!(m.f === -1 || (okInt(m.f, 0, 89) && okInt(m.to, 0, 89)))) return; JG.remote(m.f, m.to); }
+    if (typeof ASSIST !== 'undefined' && ASSIST.tick) ASSIST.tick();
+}
   }
   function sendState() {
     if (!S || !S.started) return;
