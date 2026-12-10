@@ -46,7 +46,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 </style>
 <header class="bar">
   <div class="logo"><i></i>한판 ON</div>
-  <div class="seg kind" id="kindSeg" role="tablist" aria-label="게임 고르기"><button class="btn" data-v="go" role="tab">바둑</button><button class="btn" data-v="jg" role="tab">장기</button><button class="btn" data-v="om" role="tab">오목</button><button class="btn" data-v="gs" role="tab">고스톱</button></div>
+  <div class="seg kind" id="kindSeg" role="tablist" aria-label="게임 고르기"><button class="btn" data-v="go" role="tab">바둑</button><button class="btn" data-v="jg" role="tab">장기</button><button class="btn" data-v="om" role="tab">오목</button><button class="btn" data-v="gs" role="tab">고스톱</button><button class="btn" data-v="pk" role="tab">포커</button></div>
   <nav class="acts" aria-label="대국 조작">
     <button class="btn" id="newBtn">새 대국</button>
     <button class="btn" id="undoBtn">무르기</button>
@@ -79,6 +79,7 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
   <section class="boardbox" id="boardbox" aria-label="바둑판">
     <canvas id="cv"></canvas>
     <div class="gsTable" id="gsTable" hidden></div>
+    <div class="gsTable pkTable" id="pkTable" hidden></div>
     <div class="count" id="count"></div>
     <div class="think" id="think">AI 생각 중…</div>
     <div class="toast" id="toast" role="status"></div>
@@ -131,6 +132,9 @@ body.flash::after{content:"";position:fixed;inset:0;pointer-events:none;box-shad
 .code{letter-spacing:.18em;font-variant-numeric:tabular-nums;text-align:center;font-size:40px;padding:8px 0}
 </style>
   <aside class="side">
+    <div class="box" id="pkSide" hidden><h3>세븐 포커 칩</h3><p class="hint" id="pkInfo"></p>
+      <table class="rec gsb"><thead><tr><th>이름</th><th>동작</th><th>칩</th></tr></thead><tbody id="pkBoard"></tbody></table>
+      <ul class="gsLog" id="pkLog"></ul></div>
     <div class="box" id="gsSide" hidden><h3>고스톱 점수</h3><p class="hint" id="gsInfo"></p>
       <table class="rec gsb"><thead><tr><th>이름</th><th>이번 판</th><th>누적</th></tr></thead><tbody id="gsBoard"></tbody></table>
       <ul class="gsLog" id="gsLog"></ul></div>
@@ -215,6 +219,22 @@ body.gs{scroll-padding-top:var(--barH,120px)}html:has(body.gs){scroll-padding-to
 .lobby{list-style:none;padding:0;margin:6px 0 10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.lobby li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-weight:600}
 @media(orientation:landscape) and (max-height:540px){body.gs .wrap{grid-template-columns:minmax(0,1fr) 220px}body.gs .boardbox{width:100%;min-height:calc(100dvh - 70px);margin:0}.gsTable{gap:4px;padding:5px}.gsFloor{min-height:50px;padding:5px}.hc{--w:clamp(26px,4.6cqw,40px)}.gsHand{padding:0;gap:4px}.gsHand .hc{--w:clamp(30px,5.4cqw,46px)}.cstack .hc{--w:clamp(18px,3cqw,26px)}.gsMyCap{min-height:0;padding:4px 6px}.gsOpp .op{padding:3px 6px}.hb{height:28px}.pile .hb{height:38px}.gsMsg{font-size:13px;padding:2px}}
 @media(max-width:640px){body.gs .boardbox{min-height:0}.gsTable{padding:6px;gap:6px}}
+/* ---------- 세븐 포커 판 (v0.7.0) ---------- */
+body.pk .boardbox{background:radial-gradient(ellipse at 50% 45%,#1f6b52,#124536)}
+.pkOpp .op.fold,.pkMe.fold{opacity:.5}.pkOpp .op.win,.pkMe.win{border-color:#ffd54a;box-shadow:0 0 0 2px #ffd54a inset}.bd.la{background:#fff;color:#123}
+.pkRow{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.pkHn{font-size:13px;margin-top:3px;opacity:.95;font-weight:600}
+.pc{--w:clamp(26px,5.2cqw,44px);width:var(--w);height:calc(var(--w)*1.4);border-radius:5px;border:1px solid #0003;background:#fff;color:#1b1d1c;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;padding:0;font:inherit;line-height:1;box-shadow:0 2px 3px #0005;position:relative;flex:none;cursor:default}
+.pc b{font-size:calc(var(--w)*.38)}.pc i{font-style:normal;font-size:calc(var(--w)*.4)}.pc.red{color:#c62828}
+.pc.back{background:repeating-linear-gradient(45deg,#1a4fa0 0 5px,#123b7a 5px 10px);border:2px solid #fff}
+.pc.dn:not(.back){background:#e9eef7}.pc.dn:not(.back)::after{content:'엎음';position:absolute;bottom:1px;font-size:calc(var(--w)*.2);color:#5a6a85;font-weight:700}
+.pc.bst{outline:3px solid #ffd54a;outline-offset:1px}
+.pkRow.mine{justify-content:center}.pc.big{--w:clamp(40px,8.4cqw,68px)}.pkRow.act .pc{cursor:pointer}.pkRow.act .pc:hover{transform:translateY(-3px)}
+.pc.dis{opacity:.45;transform:translateY(6px)}.pc.dis::before{content:'버림';position:absolute;top:-16px;font-size:12px;color:#ffb4a8;font-weight:700}
+.pc.opn{outline:3px solid #7ee0a4;transform:translateY(-6px)}.pc.opn::before{content:'펼침';position:absolute;top:-16px;font-size:12px;color:#7ee0a4;font-weight:700}
+.pkPot{display:flex;justify-content:center;gap:22px;align-items:center;background:#0003;border-radius:10px;padding:6px 10px;text-align:center}.pkPot div{display:flex;flex-direction:column}.pkPot small{opacity:.8;font-size:12px}.pkPot b{font-size:22px;color:#ffd54a}.pkPot span{font-size:13px}
+.pkMe{background:#0003;border:2px solid transparent;border-radius:10px;padding:6px 8px;text-align:center}.pkMe .on{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:14px}.pkRow.mine.act{margin-top:18px}
+.pkActs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.pkActs .btn:not(.pri){color:#1b1d1c;background:#f4f1ea}.pkActs .btn[disabled]{opacity:.55}.pkActs .btn{min-width:64px;display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;padding:6px 10px}.pkActs .btn small{font-size:11px;opacity:.85}.pkActs .btn.dg{color:#b3261e}
+@media(orientation:landscape) and (max-height:540px){.pc{--w:clamp(20px,3.6cqw,32px)}.pc.big{--w:clamp(28px,5cqw,44px)}.pkPot{padding:2px 8px}.pkPot b{font-size:17px}.pkActs .btn{padding:3px 8px;min-width:54px}}
 
 /* ---------- v0.5.1 화면 크기별 배치: 종목 버튼 3개 · 태블릿 · 휴대폰 가로 ---------- */
 .kind{grid-template-columns:repeat(4,minmax(0,1fr));width:280px}
@@ -317,12 +337,37 @@ details p,details li{font-size:14px;color:var(--ink)}
 <div class="ov" id="ovNewO"><div class="dlg" role="dialog" aria-labelledby="hNewO">
   <button class="x" data-close aria-label="닫기">✕</button>
   <h2 id="hNewO">새 대국 — 오목</h2>
-  <p class="note">자유 오목 · 15줄 · 한 기기에서 두 사람이 번갈아 둡니다. 흑이 먼저 두고, 가로·세로·대각선으로 5개 이상 먼저 이으면 이깁니다.</p>
-  <div class="two">
+  <p class="note">자유 오목 · 15줄 · 흑이 먼저 두고, 가로·세로·대각선으로 5개 이상 먼저 이으면 이깁니다.</p>
+  <div class="fld"><span class="lb">상대</span><div class="seg" id="oOpp"><button class="btn" data-v="human">사람 (한 기기)</button><button class="btn" data-v="ai">AI</button></div></div>
+  <div id="oAi" hidden>
+    <div class="fld"><span class="lb">AI 수준</span><div class="seg" id="oLv"><button class="btn" data-v="easy">쉬움</button><button class="btn" data-v="normal">보통</button><button class="btn" data-v="hard">어려움</button></div></div>
+    <div class="fld"><span class="lb">내 돌</span><div class="seg" id="oMe"><button class="btn" data-v="1">흑 (먼저)</button><button class="btn" data-v="2">백</button><button class="btn" data-v="0">가리기</button></div></div>
+  </div>
+  <div class="two" id="oNames">
     <div class="fld"><label for="oNb">흑 이름</label><input type="text" id="oNb" maxlength="12" placeholder="흑"></div>
     <div class="fld"><label for="oNw">백 이름</label><input type="text" id="oNw" maxlength="12" placeholder="백"></div>
   </div>
   <div class="row"><button class="btn pri" id="oStart">대국 시작</button></div>
+</div></div>
+
+<div class="ov" id="ovNewP"><div class="dlg" role="dialog" aria-labelledby="hNewP">
+  <button class="x" data-close aria-label="닫기">✕</button>
+  <h2 id="hNewP">새 대국 — 세븐 포커 (AI와)</h2>
+  <div class="fld"><span class="lb">인원 (나 + AI)</span><div class="seg" id="pN"><button class="btn" data-v="2">2명</button><button class="btn" data-v="3">3명</button><button class="btn" data-v="4">4명</button></div></div>
+  <div class="fld"><span class="lb">AI 수준</span><div class="seg" id="pLv"><button class="btn" data-v="easy">쉬움</button><button class="btn" data-v="normal">보통</button></div></div>
+  <div class="fld"><label for="pName">내 이름</label><input type="text" id="pName" maxlength="12" placeholder="나"></div>
+  <p class="note">가상 칩 1,000으로 시작(참가비 10). 4장 받고 1장 버리고 1장 펼친 뒤, 4·5·6구는 펼치고 7구는 엎어서 받습니다. 칩을 다 잃으면 다음 판에 다시 1,000을 받습니다(충전). 사람끼리 치려면 [온라인 대국].</p>
+  <div class="row"><button class="btn" id="pNet">온라인 대국</button><button class="btn pri" id="pStart">대국 시작</button></div>
+</div></div>
+
+<div class="ov" id="ovNewG"><div class="dlg" role="dialog" aria-labelledby="hNewG">
+  <button class="x" data-close aria-label="닫기">✕</button>
+  <h2 id="hNewG">새 대국 — 고스톱 (AI와)</h2>
+  <div class="fld"><span class="lb">인원 (나 + AI)</span><div class="seg" id="gN"><button class="btn" data-v="2">2명 맞고</button><button class="btn" data-v="3">3명 고스톱</button><button class="btn" data-v="4">4명 광 팔기</button></div></div>
+  <div class="fld"><span class="lb">AI 수준</span><div class="seg" id="gLv"><button class="btn" data-v="easy">쉬움</button><button class="btn" data-v="normal">보통</button></div></div>
+  <div class="fld"><label for="gName">내 이름</label><input type="text" id="gName" maxlength="12" placeholder="나"></div>
+  <p class="note">2명 맞고는 7점, 3명 고스톱은 3점이 나면 고/스톱. 4명은 매 판 1명(나 포함)이 돌아가며 쉽니다. 사람끼리 치려면 [온라인 대국].</p>
+  <div class="row"><button class="btn" id="gNet">온라인 대국</button><button class="btn pri" id="gStart">대국 시작</button></div>
 </div></div>
 
 <div class="ov" id="ovNet"><div class="dlg" role="dialog" aria-labelledby="hNet">
@@ -336,7 +381,7 @@ details p,details li{font-size:14px;color:var(--ink)}
     <div class="fld"><div class="seg" id="nMode" hidden><button class="btn" data-v="join">방 들어가기</button><button class="btn" data-v="create">방 만들기 (방장)</button></div></div>
     <div class="fld"><label for="nName">내 이름</label><input type="text" id="nName" maxlength="12" placeholder="상대에게 보일 이름"></div>
     <div id="nCreate" hidden>
-      <div class="fld"><span class="lb">게임</span><div class="seg" id="nKind"><button class="btn" data-v="go">바둑</button><button class="btn" data-v="jg">장기</button><button class="btn" data-v="om">오목</button><button class="btn" data-v="gs">고스톱</button></div></div>
+      <div class="fld"><span class="lb">게임</span><div class="seg" id="nKind"><button class="btn" data-v="go">바둑</button><button class="btn" data-v="jg">장기</button><button class="btn" data-v="om">오목</button><button class="btn" data-v="gs">고스톱</button><button class="btn" data-v="pk">포커</button></div></div>
       <div class="two" id="nGo">
         <div class="fld"><label for="nSize">바둑판</label><select id="nSize"><option value="9">9줄</option><option value="13">13줄</option><option value="19">19줄</option></select></div>
         <div class="fld"><label for="nKm">덤</label><select id="nKm"><option>0</option><option>0.5</option><option>5.5</option><option selected>6.5</option><option>7.5</option></select></div>
@@ -416,18 +461,27 @@ details p,details li{font-size:14px;color:var(--ink)}
     <li>바둑 계가: 두 사람이 연달아 패스하면 방장 쪽에서 사석을 추정해 보여 줍니다. 누구든 무리를 눌러 고칠 수 있고, 두 사람 모두 [계가 확정]을 누르면 끝납니다.</li>
     <li>연결이 끊기면 자동으로 다시 붙어 판을 맞춥니다. 앱을 닫았다 열어도 같은 방으로 돌아옵니다. 그만두려면 옆 패널의 [나가기]를 두 번 누르세요(진행 중이면 기권 처리).</li>
     <li>무료 공개 중계 서버(broker.emqx.io, 예비 broker.hivemq.com)를 씁니다. 서버 사정이나 회사망 보안 설정에 따라 연결이 안 될 수 있습니다.</li></ol></details>
-  <details><summary>고스톱 (온라인 2~4명)</summary><ul>
-    <li>고스톱은 온라인 전용입니다. 방장이 [방 만들기]에서 게임 「고스톱」으로 방을 열고, 손님(최대 3명)은 코드·초대 링크로 들어옵니다. 다 모이면 방장이 [대국 시작].</li>
+  <details><summary>고스톱 (AI · 온라인 2~4명)</summary><ul>
+    <li>혼자서: [새 대국] → 인원(2·3·4명)·AI 수준(쉬움·보통) → [대국 시작]. 다른 자리는 AI가 칩니다.</li>
+    <li>온라인: 방장이 [방 만들기]에서 게임 「고스톱」으로 방을 열고, 손님(최대 3명)은 코드·초대 링크로 들어옵니다. 다 모이면 방장이 [대국 시작].</li>
     <li>2명 = 맞고(10장씩, 바닥 8장, 7점 나기) · 3명 = 고스톱(7장씩, 바닥 6장, 3점 나기) · 4명 = 매 판 1명이 광 팔고 쉬고(돌아가며) 3명이 칩니다.</li>
     <li>내 차례에 낼 패를 누릅니다(테두리 = 바닥에 같은 달이 있음). 바닥에 같은 달 2장이 다르면 가져갈 패를 고릅니다.</li>
     <li>점수: 광 3장 3점(비광 끼면 2점)·4장 4점·5장 15점 / 열끗 5장 1점부터, 고도리 5점 / 띠 5장 1점부터, 홍단·청단·초단 3점 / 피 10장 1점부터(쌍피 2장). 국진(9월 열끗)은 유리한 쪽(열끗·쌍피)으로 셉니다.</li>
     <li>뻑(바닥에 3장 남음, 3뻑이면 승리) · 뻑 먹기(피 1장, 자뻑 2장) · 쪽 · 따닥 · 쓸 → 다른 사람에게서 피를 1장씩 뺏습니다. 흔들기·폭탄은 자동으로 하며 점수 ×2.</li>
     <li>점수가 나면 고/스톱을 고릅니다. 1고 +1점, 2고 +2점, 3고부터 ×2씩. 정산 때 피박·광박·멍박 ×2, 3명에서 고한 사람이 지면 고박(혼자 냄). 아무도 못 나면 나가리(다음 판 ×2). 시작할 때 같은 달 4장이면 총통 승리.</li>
     <li>점수만 표시합니다(돈·포인트 없음). 판이 끝나면 방장이 [다음 판]을 누릅니다. 그만두려면 옆 패널 [나가기].</li></ul></details>
+  <details><summary>세븐 포커 (AI · 온라인 2~4명)</summary><ul>
+    <li>혼자서: 포커 탭 [새 대국] → 인원(2·3·4명)·AI 수준(쉬움·보통) → [대국 시작]. 사람끼리는 방장이 [방 만들기]에서 게임 「포커」로 방을 엽니다(고스톱과 같은 대기실).</li>
+    <li>판마다 참가비 10을 내고 4장을 받습니다. 버릴 카드 1장, 펼칠 카드 1장을 눌러 [확인] — 모두 고르면 4구(펼침)부터 베팅합니다.</li>
+    <li>4구·5구·6구는 펼쳐서, 7구(히든)는 엎어서 받고, 구마다 베팅합니다. 먼저 베팅하는 사람은 펼친 카드가 가장 좋은 사람(보스)입니다.</li>
+    <li>베팅: 다이(포기) · 체크(안 걸고 넘김) · 콜(같은 만큼) · 삥(첫 베팅 10) · 따당(앞 베팅의 2배) · 하프(콜하고 판돈 절반 더). 한 구에 올리기는 4번까지. 칩이 모자라면 올인(사이드 팟으로 나눔).</li>
+    <li>족보(높은 순): 로열 스트레이트 플러시 · 백 스트레이트 플러시 · 스트레이트 플러시 · 포카드 · 풀하우스 · 플러시 · 마운틴(10~A) · 백 스트레이트(A~5) · 스트레이트 · 트리플 · 투페어 · 원페어 · 탑. 7장 중 가장 좋은 5장으로 비교하고, 완전히 같으면 무늬(♠ ◆ ♥ ♣ 순).</li>
+    <li>가상 칩만 씁니다(실제 돈·포인트 아님). 칩을 다 잃으면 다음 판에 다시 1,000을 받고 「충전」 횟수가 표시됩니다.</li></ul></details>
   <details><summary>오목</summary><ul>
     <li>머리의 [오목]을 누르면 시작합니다. 자유 오목 · 15줄 · 흑 먼저.</li>
     <li>가로·세로·대각선으로 같은 색 돌을 5개 이상 먼저 이으면 이깁니다(금지수 없음, 6목 이상도 승리). 판이 꽉 차면 무승부입니다.</li>
-    <li>한 기기에서 두 사람이 번갈아 두거나, 온라인 대국으로 둘 수 있습니다. 무르기·기보 보기는 없습니다.</li></ul></details>
+    <li>[새 대국]에서 사람(한 기기) 또는 AI(쉬움·보통·어려움, 흑·백·가리기)를 고릅니다. 온라인 대국도 됩니다.</li>
+    <li>무르기: 사람끼리는 1수, AI 대국은 내 마지막 수까지 되돌립니다(온라인은 없음). 기보 보기는 없습니다.</li></ul></details>
   <details><summary>장기 — 시작하기·조작</summary><ol>
     <li>머리의 [바둑 | 장기]에서 장기를 고르고 [새 대국]에서 상대(사람·AI), 상차림, 초읽기를 고릅니다. 초가 먼저 둡니다.</li>
     <li>내 기물을 누르면 갈 수 있는 자리가 점(빈 자리)과 붉은 고리(잡을 수 있는 기물)로 보입니다. 그 자리를 누르면 이동합니다. 같은 기물을 다시 누르면 선택이 풀립니다.</li>
@@ -1179,7 +1233,7 @@ if (false && typeof module !== 'undefined') module.exports = { JanggiAI };
 </script>
 <script>
 {
-const APP = { name: '한판 ON', ver: 'v0.6.0', date: '2026-12-09', build: '5774894a', dev: '정영운' };
+const APP = { name: '한판 ON', ver: 'v0.7.0', date: '2026-12-10', build: 'd84c964e', dev: '정영운' };
 const KEY = 'baduk-hanpan-game-v1', KREC = 'baduk-hanpan-records-v1', KOPT = 'baduk-hanpan-opts-v1', KKIND = 'hanpan-kind-v1', KNAME = 'hanpan-netname-v1';
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -1188,7 +1242,8 @@ const JAI = new Function('Janggi', document.getElementById('jgai-src').textConte
 const LV = { easy: 400, normal: 1200, hard: 3000 }, LVN = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const COLS = 'ABCDEFGHJKLMNOPQRSTUVWXYZ';
 const clean = s => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
-const normKind = k => k === 'jg' || k === 'om' || k === 'gs' ? k : 'go';
+const normKind = k => k === 'jg' || k === 'om' || k === 'gs' || k === 'pk' ? k : 'go';
+const CARDK = k => k === 'gs' || k === 'pk', CMOD = () => KIND === 'pk' ? PK : GS;
 let KIND = normKind(store.get(KKIND, 'go'));
 
 /* ---------- 상태 (바둑) ----------
@@ -1321,8 +1376,8 @@ function layoutGo() {
   geoG = { n, cell, m: k * cell, dpr, W, H: W };
   grain = makeGrain(W);
 }
-function layout() { if (KIND === 'gs') { box.style.aspectRatio = ''; return; } if (KIND === 'jg') JG.layout(); else if (KIND === 'om') OM.layout(); else { layoutGo(); drawGo(); } }
-function draw() { if (KIND === 'gs') return; if (KIND === 'jg') JG.draw(); else if (KIND === 'om') OM.draw(); else drawGo(); }
+function layout() { if (CARDK(KIND)) { box.style.aspectRatio = ''; return; } if (KIND === 'jg') JG.layout(); else if (KIND === 'om') OM.layout(); else { layoutGo(); drawGo(); } }
+function draw() { if (CARDK(KIND)) return; if (KIND === 'jg') JG.draw(); else if (KIND === 'om') OM.draw(); else drawGo(); }
 
 /* ---------- 바둑판 그리기 ---------- */
 const ptG = p => [geoG.m + (p % geoG.n) * geoG.cell, geoG.m + ((p / geoG.n) | 0) * geoG.cell];
@@ -1502,7 +1557,7 @@ function renderRecords() {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ai = recs.filter(r => r.opp === 'ai' && r.me), w = ai.filter(r => r.win === r.me).length, l = ai.filter(r => r.win && r.win !== r.me).length;
   const oppTxt = r => r.opp === 'ai' ? `AI(${LVN[r.lv] || '보통'})` : r.opp === 'online' ? '온라인' : '사람';
-  const rows = recs.slice(0, 40).map(r => `<tr><td>${esc(r.d)}</td><td>${r.game === 'janggi' ? '장기' : r.game === 'omok' ? '오목' : r.game === 'gostop' ? '고스톱' : `바둑 ${r.size || ''}줄`}</td><td>${oppTxt(r)}</td><td>${esc(r.res)}</td></tr>`).join('');
+  const rows = recs.slice(0, 40).map(r => `<tr><td>${esc(r.d)}</td><td>${r.game === 'janggi' ? '장기' : r.game === 'omok' ? '오목' : r.game === 'gostop' ? '고스톱' : r.game === 'poker' ? '세븐 포커' : `바둑 ${r.size || ''}줄`}</td><td>${oppTxt(r)}</td><td>${esc(r.res)}</td></tr>`).join('');
   $('recBody').innerHTML = (ai.length ? `<p class="hint">AI 대국 전적: <b>${w}승 ${l}패</b></p>` : `<p class="hint">최근 ${recs.length}국</p>`)
     + `<table class="rec"><thead><tr><th>날짜</th><th>종목</th><th>상대</th><th>결과</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -1533,7 +1588,7 @@ const clock = { left: 0, color: 0, timer: 0, sec: 0 };
 function turnInfo() {
   if (KIND === 'jg') return JG.turnInfo();
   if (KIND === 'om') return OM.turnInfo();
-  if (KIND === 'gs') return { time: 0, color: 0, over: true, idle: true, ai: false, timeout() {} };
+  if (CARDK(KIND)) return { time: 0, color: 0, over: true, idle: true, ai: false, timeout() {} };
   return { time: cfg.time, color: game.toPlay, over: !!game.result || mode !== 'play', idle: view !== null, ai: aiTurn() || (NET.on() && game.toPlay !== NET.me()),
     timeout: c => { game.timeout(c); if (NET.on()) NET.timeout(); endGame(); } };
 }
@@ -1565,19 +1620,19 @@ function updateClocks() {
 
 /* ---------- 화면 갱신 ---------- */
 function ui() {
-  const jg = KIND === 'jg', om = KIND === 'om', gs = KIND === 'gs';
-  document.body.classList.toggle('gs', gs); $('cv').hidden = gs; $('gsTable').hidden = !gs; document.querySelector('.players').hidden = gs;
-  if (!gs) $('gsSide').hidden = true;
+  const jg = KIND === 'jg', om = KIND === 'om', gs = CARDK(KIND);
+  document.body.classList.toggle('gs', gs); document.body.classList.toggle('pk', KIND === 'pk'); $('cv').hidden = gs; $('gsTable').hidden = KIND !== 'gs'; $('pkTable').hidden = KIND !== 'pk'; document.querySelector('.players').hidden = gs;
+  if (KIND !== 'gs') $('gsSide').hidden = true; if (KIND !== 'pk') $('pkSide').hidden = true;
   $('passBtn').textContent = jg ? '한수 쉼' : '패스';
   $('scoreBtn').textContent = jg ? '판 뒤집기' : '계가';
   $('passBtn').style.display = om || gs ? 'none' : ''; $('scoreBtn').style.display = om || gs ? 'none' : '';
-  $('boardbox').setAttribute('aria-label', jg ? '장기판' : om ? '오목판' : gs ? '고스톱 판' : '바둑판');
+  $('boardbox').setAttribute('aria-label', jg ? '장기판' : om ? '오목판' : gs ? (KIND === 'pk' ? '포커 판' : '고스톱 판') : '바둑판');
   $('sB').className = 'st ' + (jg ? 'cho' : 'b'); $('sW').className = 'st ' + (jg ? 'han' : 'w');
   $('lNum').hidden = jg || om || gs; $('lTwo').hidden = jg || om || gs; $('lKor').hidden = !jg; $('sgfFld').hidden = jg || om || gs; $('lCoord').hidden = gs;
   segSet('kindSeg', KIND);
   $('kifuBox').hidden = om || gs; $('endReview').textContent = om || gs ? '판 보기' : '기보 보기';
   $('resignBtn').hidden = gs; $('undoBtn').hidden = gs;
-  if (gs) { GS.ui(); NET.statusUI(); updateClocks(); COACH.schedule(); return; }
+  if (gs) { CMOD().ui(); NET.statusUI(); updateClocks(); COACH.schedule(); return; }
   if (jg) { JG.ui(); NET.statusUI(); updateClocks(); return; }
   if (om) {
     OM.ui(); const on = NET.on() || NET.waiting();
@@ -1625,7 +1680,7 @@ function gotoMove(n) {
   pending = -1; view = n === tot ? null : n;
   ui(); if (view === null) clockStart(); else clockStop();
 }
-const curMove = () => KIND === 'gs' ? 0 : KIND === 'om' ? OM.len() : KIND === 'jg' ? (JG.view() === null ? JG.len() : JG.view()) : (view === null ? game.moves.length : view);
+const curMove = () => CARDK(KIND) ? 0 : KIND === 'om' ? OM.len() : KIND === 'jg' ? (JG.view() === null ? JG.len() : JG.view()) : (view === null ? game.moves.length : view);
 
 /* ---------- SGF ---------- */
 function sgfText() { return SGF.write(game, { app: `${APP.name}:${APP.ver}`, black: cfg.nb, white: cfg.nw, date: new Date().toISOString().slice(0, 10) }); }
@@ -1659,7 +1714,7 @@ function loadSaved() {
 }
 
 /* ---------- 온라인(NET)이 부르는 바둑 함수 ---------- */
-const curLen = () => { const k = NET.session() && NET.session().started ? NET.kind() : KIND; return k === 'jg' ? JG.len() : k === 'om' ? OM.len() : k === 'gs' ? GS.len() : game.moves.length; };
+const curLen = () => { const k = NET.session() && NET.session().started ? NET.kind() : KIND; return k === 'jg' ? JG.len() : k === 'om' ? OM.len() : k === 'gs' ? GS.len() : k === 'pk' ? PK.len() : game.moves.length; };
 function goStartOnline(c, names, me) {
   aiToken++; aiBusy = false;
   cfg = { opp: 'online', size: c.size, komi: c.komi, ha: 0, time: c.time, level: 'normal', me, nb: names[1] || '흑', nw: names[2] || '백' };
@@ -1712,7 +1767,7 @@ const ASSIST = {
     if (!NET.on()) return false;
     if (NET.kind() === 'jg') return JG.myTurnOnline();
     if (NET.kind() === 'om') return OM.myTurnOnline();
-    if (NET.kind() === 'gs') return false;
+    if (CARDK(NET.kind())) return false;
     return mode === 'play' && view === null && !game.result && !NET.blocks(game.toPlay);
   },
   async run(playMove) {
@@ -1765,7 +1820,7 @@ function openNew() {
   if (NET.on() || NET.waiting()) { toast('온라인 대국 중에는 옆 패널의 [나가기]를 먼저 누르세요'); return; }
   if (KIND === 'jg') { JG.newDlg(); return; }
   if (KIND === 'om') { OM.newDlg(); return; }
-  if (KIND === 'gs') { $('netBtn').click(); return; }
+  if (CARDK(KIND)) { CMOD().newDlg(); return; }
   segSet('sOpp', cfg.opp === 'ai' ? 'ai' : 'human'); segSet('sSize', String(cfg.size)); segSet('sLv', cfg.level); segSet('sMe', String(cfg.drawMe === 0 ? 0 : cfg.me || 1));
   $('iB').value = cfg.opp === 'human' && cfg.nb !== '흑' ? cfg.nb : ''; $('iW').value = cfg.opp === 'human' && cfg.nw !== '백' ? cfg.nw : '';
   fillHandicap(); $('iHa').value = String(cfg.ha || 0); $('iKm').value = String(cfg.komi); $('iTm').value = String(cfg.time || 0);
@@ -1798,11 +1853,11 @@ function setKind(k) {
   const prev = KIND; KIND = normKind(k); store.set(KKIND, KIND);
   document.body.classList.toggle('jg', KIND === 'jg');
   clockStop(); hover = -1; pending = -1;
-  if (prev !== KIND) { aiToken++; aiBusy = false; JG.cancel(); OM.cancel(); }
+  if (prev !== KIND) { aiToken++; aiBusy = false; JG.cancel(); OM.cancel(); GS.cancel(); PK.cancel(); }
   let has;
   if (KIND === 'jg') { has = JG.init(); JG.layout(); }
   else if (KIND === 'om') { has = OM.init(); OM.layout(); }
-  else if (KIND === 'gs') { has = true; box.style.aspectRatio = ''; }
+  else if (CARDK(KIND)) { has = CMOD().hasGame(); box.style.aspectRatio = ''; CMOD().resume(); }
   else { has = true; geoG = null; layoutGo(); }
   ui(); clockStart();
   if (KIND === 'jg') JG.maybeAI(); else if (KIND === 'go') maybeAIGo();
@@ -1854,7 +1909,7 @@ cv.addEventListener('pointerleave', () => { if (hover !== -1) { hover = -1; if (
 cv.addEventListener('click', e => {
   if (KIND === 'jg') { JG.click(e); return; }
   if (KIND === 'om') { OM.click(e); return; }
-  if (KIND === 'gs') return;
+  if (CARDK(KIND)) return;
   const p = pointGo(e); if (p < 0) return;
   if (mode === 'score' && view === null && !game.result) { toggleDead(p); return; }
   if (!canPlayGo()) return;
@@ -1869,11 +1924,12 @@ bindSeg('kindSeg', v => {
   if (KIND === 'go' && !store.get(KEY, null)) openNew();
   if (KIND === 'jg' && !has) JG.newDlg();
   if (KIND === 'om' && !has) OM.newDlg();
+  if (CARDK(KIND) && !has) CMOD().newDlg();
 });
 $('newBtn').onclick = () => { if (isOpen('ovNew') || isOpen('ovNewJ')) return; openNew(); };
 $('undoBtn').onclick = () => {
-  if (KIND === 'om') { toast('오목에는 무르기가 없습니다'); return; }
-  if (KIND === 'gs') return;
+  if (KIND === 'om') { OM.undo(); return; }
+  if (CARDK(KIND)) return;
   if (KIND !== 'jg') { undoGo(); return; }
   if (NET.on() || NET.waiting()) { toast('온라인 대국에서는 무르기를 쓸 수 없습니다'); return; }
   JG.undo();
@@ -1885,9 +1941,8 @@ $('resumeBtn').onclick = resumePlay;
 $('confirmBtn').onclick = finishScore;
 $('againBtn').onclick = () => {
   close('ovEnd');
-  if (KIND === 'gs') { GS.again(); return; }
+  if (CARDK(KIND)) { CMOD().again(); return; }
   if (NET.on()) { toast('온라인 대국은 옆 패널의 [나가기]를 누른 뒤 새 초대 코드로 다시 들어가세요'); return; }
-  if (KIND === 'gs') { GS.again(); return; }
   if (KIND === 'jg') JG.again(); else if (KIND === 'om') OM.again(); else againGo();
 };
 $('first').onclick = () => gotoMove(0);
@@ -2159,7 +2214,7 @@ const JG = (() => {
 /* ---------- 오목 (omok.js) ---------- */
 /* ---------- 오목 (OM) ----------
    규칙: 자유 오목, 15줄. 흑 먼저, 가로·세로·대각선으로 같은 색 5개 이상 이으면 승리(금지수 없음). 판이 꽉 차면 무승부.
-   사람끼리(한 기기)·온라인 대국. 무르기·기보 보기·AI 상대·초읽기(로컬)는 없음.
+   사람끼리(한 기기)·AI 대국(쉬움·보통·어려움)·온라인 대국. 무르기는 로컬만, 기보 보기·로컬 초읽기는 없음.
    온라인은 net.js 가 {t:'mv', k:'om', n, p} 로 수를 주고받고, 방장 전용 AI 도움(ASSIST)은 think() 로 수를 고른다.
    본문 스크립트의 box·cv·ctx·grain·makeGrain·opts·store·KREC·toast·open·close·clockStart·clockStop·sStone·sEnd·NET·ASSIST·ui·COLS 를 쓴다. */
 const OM = (() => {
@@ -2221,6 +2276,38 @@ const OM = (() => {
     else if (threes >= 2) sum += 5e3;                   // 3·3
     return sum;
   }
+  /* 후보 순위: [{p, v, win}] 큰 순 */
+  function rank(b, me) {
+    const op = 3 - me, out = [];
+    for (let p = 0; p < N * N; p++) {
+      if (b[p]) continue;
+      const x = p % N, y = (p / N) | 0; let near = false;
+      for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < N && yy < N && b[yy * N + xx]) { near = true; break; }
+      }
+      if (!near) continue;
+      const a = cellScore(b, p, me), d = cellScore(b, p, op);
+      out.push({ p, v: a * 1.1 + d + (7 - Math.max(Math.abs(x - 7), Math.abs(y - 7))) * .5 + Math.random() * .4, win: a >= 1e7, block: d >= 1e7 });
+    }
+    return out.sort((u, w) => w.v - u.v);
+  }
+  /* 수준별 AI — easy: 위 5수 중 무작위 / normal: 위 3수 중 가중 무작위(1등 60%) / hard: 1등 수 + 상대가 받을 최대 위협을 빼서 고름.
+     세 수준 모두 내 5목 완성·상대 5목 막기는 놓치지 않음 */
+  function aiMove(board, toPlay, lv) {
+    if (!board.some(c => c)) return (N * N - 1) / 2;
+    const L = rank(board, toPlay); if (!L.length) return -1;
+    const must = L.find(c => c.win) || L.find(c => c.block); if (must) return must.p;
+    if (lv === 'easy') return L[Math.floor(Math.random() * Math.min(5, L.length))].p;
+    if (lv !== 'hard') { const r = Math.random(); return L[r < .6 || L.length < 2 ? 0 : r < .85 || L.length < 3 ? 1 : 2].p; }
+    const b = Int8Array.from(board), op = 3 - toPlay; let best = L[0].p, bestV = -Infinity;
+    for (const c of L.slice(0, 8)) {
+      b[c.p] = toPlay; let threat = 0;
+      for (const x of rank(b, op).slice(0, 8)) threat = Math.max(threat, cellScore(b, x.p, op));
+      const v = c.v - threat * .7; b[c.p] = 0;
+      if (v > bestV) { bestV = v; best = c.p; }
+    }
+    return best;
+  }
   function think(board, toPlay) {
     const b = board, me = toPlay, op = 3 - toPlay; let best = -1, bestV = -1, any = false;
     for (let p = 0; p < N * N; p++) {
@@ -2241,14 +2328,17 @@ const OM = (() => {
   }
 
   /* ---------- 상태 ---------- */
-  let g = new Omok(), cfg = { nb: '흑', nw: '백', time: 0, online: false, me: 0 }, geo = null, hint = -1, hover = -1;
+  let g = new Omok(), cfg = { nb: '흑', nw: '백', time: 0, online: false, me: 0, opp: 'human', lv: 'normal', drawMe: 1 }, geo = null, hint = -1, hover = -1, aiT = 0;
+  const LVN2 = { easy: '쉬움', normal: '보통', hard: '어려움' };
   const save = () => store.set(KEY, { cfg, game: g.toJSON() });
+  /* 오목 AI: 수준 aiMove · 공개 _think 는 테스트용 */
   function load() {
     const s = store.get(KEY, null); if (!s || !s.game) return false;
     try { g = Omok.fromJSON(s.game); cfg = Object.assign(cfg, s.cfg || {}); if (g.result) g._rec = true; return true; } catch (e) { return false; }
   }
   const name = c => c === 1 ? `${cfg.nb || '흑'}(흑)` : `${cfg.nw || '백'}(백)`;
   const online = () => cfg.online && NET.on() && NET.kind() === 'om';
+  const aiTurn = () => !cfg.online && cfg.opp === 'ai' && !g.result && g.toPlay !== cfg.me;
   const resultText = r => !r ? '' : !r.winner ? '무승부' : r.reason === 'five' ? `${name(r.winner)} 오목 승` : r.reason === 'resign' ? `${name(r.winner)} 기권승` : `${name(r.winner)} 시간승`;
 
   /* ---------- 판 그리기 ---------- */
@@ -2311,6 +2401,7 @@ const OM = (() => {
   function canPlay(quiet) {
     const say = s => { if (!quiet) toast(s); return false; };
     if (g.result) return say('대국이 끝났습니다 — [새 대국]을 눌러 주세요');
+    if (aiTurn()) return say('AI 차례입니다');
     if ((NET.on() || NET.waiting()) && NET.kind() === 'om' && NET.blocks(g.toPlay)) return say(NET.waiting() ? '상대를 기다리는 중입니다' : '상대 차례입니다');
     return true;
   }
@@ -2322,14 +2413,27 @@ const OM = (() => {
   function after() {
     save(); ui();
     if (g.result) { end(); return; }
-    clockStart(); ASSIST.tick();
+    clockStart(); ASSIST.tick(); maybeAI();
+  }
+  function maybeAI() {
+    clearTimeout(aiT); if (!aiTurn()) return;
+    $('think').classList.add('show');
+    aiT = setTimeout(() => { $('think').classList.remove('show'); if (!aiTurn() || KIND !== 'om') return; const p = aiMove(g.board, g.toPlay, cfg.lv); if (p >= 0) place(p); }, 380);
+  }
+  function undo() {
+    if (online() || NET.waiting()) { toast('온라인 대국에서는 무르기를 쓸 수 없습니다'); return; }
+    if (!g.moves.length) return;
+    clearTimeout(aiT); $('think').classList.remove('show');
+    let k = 1;                                            // 사람끼리: 1수, AI 대국: 내 마지막 수까지
+    if (cfg.opp === 'ai') { k = 0; const n = g.moves.length; for (let j = n - 1; j >= 0; j--) { k++; if ((j % 2 === 0 ? 1 : 2) === cfg.me) break; } }
+    g = Omok.fromJSON({ moves: g.moves.slice(0, -k) }); hint = -1; save(); ui(); maybeAI();
   }
   function end() {
     clockStop(); save(); ui(); const r = g.result; if (!r) return;
     sEnd(); $('endBig').textContent = resultText(r); $('endSub').textContent = `오목 15줄 · ${g.moves.length}수`; open('ovEnd');
     if (g._rec) return; g._rec = true;
     const recs = store.get(KREC, []);
-    recs.unshift({ game: 'omok', d: new Date().toLocaleDateString('ko-KR'), opp: online() ? 'online' : 'human', me: cfg.me || 0, b: cfg.nb, w: cfg.nw, res: resultText(r), win: r.winner });
+    recs.unshift({ game: 'omok', d: new Date().toLocaleDateString('ko-KR'), opp: online() ? 'online' : cfg.opp === 'ai' ? 'ai' : 'human', lv: cfg.lv, me: cfg.me || 0, b: cfg.nb, w: cfg.nw, res: resultText(r), win: r.winner });
     store.set(KREC, recs.slice(0, 200));
   }
 
@@ -2349,24 +2453,35 @@ const OM = (() => {
   /* ---------- 새 대국 ---------- */
   function newDlg() {
     if (NET.on() || NET.waiting()) { toast('온라인 대국 중에는 옆 패널의 [나가기]를 먼저 누르세요'); return; }
-    $('oNb').value = cfg.nb !== '흑' ? cfg.nb : ''; $('oNw').value = cfg.nw !== '백' ? cfg.nw : '';
-    open('ovNewO');
+    segSet('oOpp', cfg.opp === 'ai' ? 'ai' : 'human'); segSet('oLv', cfg.lv || 'normal'); segSet('oMe', String(cfg.drawMe ?? 1));
+    $('oNb').value = cfg.opp !== 'ai' && cfg.nb !== '흑' ? cfg.nb : ''; $('oNw').value = cfg.opp !== 'ai' && cfg.nw !== '백' ? cfg.nw : '';
+    syncDlg(); open('ovNewO');
   }
+  const sv = id => { const b = document.querySelector(`#${id} .btn.on`); return b ? b.dataset.v : null; };
+  function syncDlg() { const ai = sv('oOpp') === 'ai'; $('oAi').hidden = !ai; $('oNames').hidden = ai; }
+  function aiNames() { const ai = `AI(${LVN2[cfg.lv]})`; cfg.nb = cfg.me === 1 ? '나' : ai; cfg.nw = cfg.me === 2 ? '나' : ai; }
   function start() {
-    cfg = { nb: clean($('oNb').value) || '흑', nw: clean($('oNw').value) || '백', time: 0, online: false, me: 0 };
-    g = new Omok(); hint = -1; close('ovNewO'); layout(); save(); ui(); clockStart();
+    const opp = sv('oOpp') === 'ai' ? 'ai' : 'human', drawMe = +(sv('oMe') || 1);
+    cfg = { nb: clean($('oNb').value) || '흑', nw: clean($('oNw').value) || '백', time: 0, online: false, opp, lv: sv('oLv') || 'normal', drawMe, me: 0 };
+    if (opp === 'ai') { cfg.me = drawMe === 0 ? (Math.random() < .5 ? 1 : 2) : drawMe; aiNames(); if (drawMe === 0) setTimeout(() => toast(`돌 가리기 — 내가 ${cfg.me === 1 ? '흑(먼저)' : '백'}입니다`), 300); }
+    g = new Omok(); hint = -1; close('ovNewO'); layout(); save(); ui(); clockStart(); maybeAI();
   }
-  function again() { if (online()) return; g = new Omok(); hint = -1; save(); ui(); clockStart(); }
+  function again() {
+    if (online()) return;
+    if (cfg.opp === 'ai' && cfg.drawMe === 0) { cfg.me = Math.random() < .5 ? 1 : 2; aiNames(); }
+    g = new Omok(); hint = -1; save(); ui(); clockStart(); maybeAI();
+  }
   $('oStart').onclick = start;
+  for (const id of ['oOpp', 'oLv', 'oMe']) $(id).addEventListener('click', e => { const b = e.target.closest('.btn'); if (!b) return; segSet(id, b.dataset.v); syncDlg(); });
   cv.addEventListener('pointermove', e => { if (KIND !== 'om' || e.pointerType === 'touch') return; const p = canPlay(true) ? pointAt(e) : -1; if (p !== hover) { hover = p; draw(); } });
   cv.addEventListener('pointerleave', () => { if (KIND === 'om' && hover !== -1) { hover = -1; draw(); } });
 
   /* ---------- 다른 화면이 부르는 함수 ---------- */
   return {
-    init: () => { const ok = load(); geo = null; return ok; },
+    init: () => { const ok = load(); geo = null; setTimeout(maybeAI, 50); return ok; }, undo, maybeAI,
     layout, draw, ui: uiOm, click, newDlg, again,
     len: () => g.moves.length, over: () => !!g.result,
-    turnInfo: () => ({ time: online() ? cfg.time : 0, color: g.toPlay, over: !!g.result, idle: false, ai: online() && g.toPlay !== NET.me(),
+    turnInfo: () => ({ time: online() ? cfg.time : 0, color: g.toPlay, over: !!g.result, idle: false, ai: (online() && g.toPlay !== NET.me()) || aiTurn(),
       timeout: c => { g.timeout(c); if (NET.on()) NET.timeout(); end(); } }),
     resign() { if (g.result) return; g.resign(online() ? NET.me() : g.toPlay); end(); },
     remote(p) { if (g.result) return; if (!g.play(p).ok) return; hint = -1; sStone(); after(); },
@@ -2380,8 +2495,8 @@ const OM = (() => {
     think: () => think(g.board, g.toPlay),
     setHint(p) { hint = p; draw(); },
     playAuto(p) { if (p >= 0 && canPlay(true)) place(p); },
-    cancel() { hover = -1; },
-    Omok, _think: think
+    cancel() { hover = -1; clearTimeout(aiT); },
+    Omok, _think: think, _ai: aiMove
   };
 })();
 
@@ -2624,11 +2739,40 @@ const GSE = (() => {
       scores: G.cap.map(c => score(c).base), carry: G.carry, log: G.log.slice(-6), result: G.result, seq: G.seq
     };
   }
-  return { month, type, isPi, score, tally, withGo, newRound, act, legal, next, view, DUMMY, BAND, GUKJIN };
+  /* ---------- AI (혼자서 대국용): easy = 반은 무작위·점수 나면 바로 스톱, normal = 가져올 패 값이 큰 수, 상황 보고 고 ---------- */
+  const val = (id, cap) => { if (id < 0) return .8; const t = type(id), m = month(id);
+    const pi = cap ? score(cap).p : 0;
+    return t === 'K' ? 6 : t === 'Y' ? ([2, 4, 8].includes(m) ? 5 : 3) : t === 'T' ? (BAND[m] ? 3.5 : 2.5) : t === 'PP' ? 3 + (pi >= 7 ? 1.5 : 0) : 1.5 + (pi >= 7 ? 1 : 0); };
+  function ai(G, s, lv) {
+    const cap = G.cap[s];
+    if (G.phase === 'gostop') {
+      if (lv === 'easy') return { a: 'stop' };
+      const others = G.seats.map((_, o) => o === s ? 0 : score(G.cap[o]).base), mx = Math.max(...others);
+      return G.hands[s].length >= 3 && G.go[s] < 2 && mx < G.th - 1 ? { a: 'go' } : { a: 'stop' };
+    }
+    if (G.phase === 'choose') { const o = G.pending.options.slice().sort((a, b) => val(b, cap) - val(a, cap)); return { a: 'choose', f: o[0] }; }
+    const hand = G.hands[s];
+    if (lv === 'easy' && Math.random() < .5) return { a: 'play', c: hand[Math.floor(Math.random() * hand.length)] };
+    let best = hand[0], bv = -1e9;
+    for (const c of hand) {
+      let v;
+      if (c < 0) v = .8;
+      else {
+        const F = G.floor.filter(id => month(id) === month(c));
+        v = F.length === 0 ? -val(c, cap) * .6 : F.length === 3 ? val(c, cap) + F.reduce((a, f) => a + val(f, cap), 0) + 2 : val(c, cap) + Math.max(...F.map(f => val(f, cap)));
+        if (hand.filter(x => x >= 0 && month(x) === month(c)).length >= 2 && F.length === 0) v += 2.5;   // 흔들기
+      }
+      v += Math.random() * .3;
+      if (v > bv) { bv = v; best = c; }
+    }
+    return { a: 'play', c: best };
+  }
+  return { ai, month, type, isPi, score, tally, withGo, newRound, act, legal, next, view, DUMMY, BAND, GUKJIN };
 })();
 if (false && typeof module !== 'undefined' && module.exports) module.exports = GSE;
 
-/* ---------- 고스톱 화면·진행 (GS) — 온라인 전용 2~4명 ----------
+/* ---------- 고스톱 화면·진행 (GS) — 온라인 2~4명 + 혼자서 AI 1~3명 ----------
+   AI 대국: 이 기기에서 엔진을 돌리고 나(0번) 말고 다른 자리는 AI 가 둔다. 저장 hanpan-gostop-local-v1.
    방장 브라우저가 규칙 엔진(GSE)으로 판을 진행하고, 사람마다 자기 패만 담긴 화면 정보(view)를 보낸다.
    손님은 받은 view 를 그리고, 누른 동작을 {t:'gact'} 로 방장에게 보낸다. 방장은 다시 검사해서 적용한다.
    저장: 방장 판 hanpan-gostop-host-v1, 모든 사람 마지막 화면 hanpan-gostop-view-v1.
@@ -2637,7 +2781,37 @@ const GS = (() => {
   const KH = 'hanpan-gostop-host-v1', KV = 'hanpan-gostop-view-v1';
   const MN = ['', '송학', '매조', '벚꽃', '흑싸리', '난초', '모란', '홍싸리', '공산', '국화', '단풍', '오동', '비'];
   const GL = ['', '松', '梅', '櫻', '藤', '蘭', '牡', '萩', '月', '菊', '楓', '桐', '雨'];
-  let H = store.get(KH, null), V = store.get(KV, null), busy = false;
+  const KL = 'hanpan-gostop-local-v1';
+  let H = store.get(KH, null), V = store.get(KV, null), busy = false, L = store.get(KL, null), aiT = 0;
+  const online = () => NET.on() && NET.kind() === 'gs';
+  const local = () => !!(L && L.G) && !online() && !NET.waiting();
+  const active = () => online() || local();
+
+  /* ---------- 혼자서 AI 와 ---------- */
+  function localStart(nAI, lv, myName) {
+    const names = [myName || '나', ...['AI 하나', 'AI 둘', 'AI 셋'].slice(0, nAI)];
+    L = { id: Math.random().toString(36).slice(2, 8), lv, G: GSE.newRound({ n: nAI + 1, names, round: 0, dealer: Math.floor(Math.random() * (nAI + 1)) }) };
+    V = null; store.set(KL, L); localShow(); runAI();
+  }
+  function localShow() { store.set(KL, L); applyView(GSE.view(L.G, 0)); }
+  function localAct(x) {
+    if (!local()) return;
+    if (x.a === 'next') { if (L.G.result) { L.G = GSE.next(L.G); localShow(); runAI(); } return; }
+    const seat = L.G.seats.indexOf(0); if (seat < 0) return;
+    const r = GSE.act(L.G, seat, x); if (!r.ok) { toast(r.err); return; }
+    localShow(); runAI();
+  }
+  function runAI() {
+    clearTimeout(aiT);
+    if (!local() || L.G.result) return;
+    const G = L.G, pi = G.seats[G.turn]; if (pi === 0 || pi === undefined) return;
+    aiT = setTimeout(() => {
+      if (!local() || L.G.result || L.G.seats[L.G.turn] === 0) return;
+      const s = L.G.turn, x = GSE.ai(L.G, s, L.lv); const r = GSE.act(L.G, s, x);
+      if (!r.ok) { const lg = GSE.legal(L.G, s); if (lg.length) GSE.act(L.G, s, lg[0]); }
+      localShow(); runAI();
+    }, L.G.phase === 'choose' ? 350 : 650);
+  }
   const tbl = $('gsTable');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -2674,6 +2848,7 @@ const GS = (() => {
   }
   function send(x) {
     if (!V || busy) return;
+    if (local()) { localAct(x); return; }
     if (isHost()) { hostAction(NET.myId(), x); return; }
     busy = true; NET.gsSend({ t: 'gact', act: x, seq: V.seq });
     setTimeout(() => { busy = false; }, 4000);
@@ -2705,11 +2880,10 @@ const GS = (() => {
 
   /* ---------- 화면 ---------- */
   function render() {
-    const on = NET.on() && NET.kind() === 'gs';
-    if (!V || !on) {
-      tbl.innerHTML = `<div class="gsIntro"><h3>고스톱 (온라인 2~4명)</h3><p>고스톱은 온라인 전용입니다. 방장이 만든 방 코드나 초대 링크로 들어오세요.</p>
-        <p class="note">2명 맞고(7점) · 3명 고스톱(3점) · 4명은 매 판 1명이 광 팔고 쉼</p><button class="btn pri" id="gsOpenNet">온라인 대국 열기</button></div>`;
-      const b = $('gsOpenNet'); if (b) b.onclick = () => $('netBtn').click();
+    if (!V || !active()) {
+      tbl.innerHTML = `<div class="gsIntro"><h3>고스톱</h3><p>혼자서 AI와 치거나, 온라인으로 2~4명이 칩니다.</p>
+        <p class="note">2명 맞고(7점) · 3명 고스톱(3점) · 4명은 매 판 1명이 광 팔고 쉼</p><div class="row" style="justify-content:center"><button class="btn pri" id="gsNewAi">AI와 치기</button><button class="btn" id="gsOpenNet">온라인 대국</button></div></div>`;
+      $('gsOpenNet').onclick = () => $('netBtn').click(); $('gsNewAi').onclick = newDlg;
       return;
     }
     const v = V, my = v.mySeat, P = v.seats.length, myTurn = v.turn === my && my >= 0 && !v.result;
@@ -2752,18 +2926,18 @@ const GS = (() => {
     sEnd();
     $('endBig').textContent = resultLine(v).replace(/&amp;/g, '&');
     $('endSub').innerHTML = r.lines.map(esc).join('<br>') + '<br><b>누적</b> ' + v.names.map((n, i) => `${esc(n)} ${v.totals[i] > 0 ? '+' : ''}${v.totals[i]}`).join(' · ');
-    $('againBtn').textContent = isHost() ? '다음 판' : '확인';
+    $('againBtn').textContent = isHost() || local() ? '다음 판' : '확인';
     open('ovEnd');
     const recs = store.get(KREC, []), me = v.me;
-    const key = `gs:${NET.session() && NET.session().room}:${v.round}`;
+    const key = local() ? `gs:ai:${L.id}:${v.round}` : `gs:${NET.session() && NET.session().room}:${v.round}`;
     if (!recs.some(x => x.key === key)) {
-      recs.unshift({ key, game: 'gostop', d: new Date().toLocaleDateString('ko-KR'), opp: 'online', res: resultLine(v).replace(/<[^>]+>/g, '') + ` (나 ${r.delta[me] > 0 ? '+' : ''}${r.delta[me]})`, win: r.winner === me ? 1 : 0 });
+      recs.unshift({ key, game: 'gostop', d: new Date().toLocaleDateString('ko-KR'), opp: local() ? 'ai' : 'online', lv: local() ? L.lv : undefined, res: resultLine(v).replace(/<[^>]+>/g, '') + ` (나 ${r.delta[me] > 0 ? '+' : ''}${r.delta[me]})`, win: r.winner === me ? 1 : 0 });
       store.set(KREC, recs.slice(0, 200));
     }
   }
   function side() {
     const b = $('gsSide'); if (!b) return;
-    const on = NET.on() && NET.kind() === 'gs' && V;
+    const on = active() && V;
     b.hidden = KIND !== 'gs' || !on; if (b.hidden) return;
     const v = V;
     $('gsBoard').innerHTML = v.names.map((n, i) => {
@@ -2774,17 +2948,482 @@ const GS = (() => {
     $('gsLog').innerHTML = (v.log || []).slice().reverse().map(l => `<li>${esc(l)}</li>`).join('');
   }
   function uiGs() {
-    $('status').textContent = !V || !(NET.on() && NET.kind() === 'gs') ? '고스톱 — 온라인 전용' : V.result ? resultLine(V).replace(/<[^>]+>/g, '') : V.turn === V.mySeat ? '내 차례' : `${V.names[V.seats[V.turn]] || ''} 차례`;
+    $('status').textContent = !V || !active() ? '고스톱 — [새 대국]으로 AI와 치거나 온라인 대국' : V.result ? resultLine(V).replace(/<[^>]+>/g, '') : V.turn === V.mySeat ? '내 차례' : `${V.names[V.seats[V.turn]] || ''} 차례`;
     render(); side();
   }
 
+  const sv = id => { const b = document.querySelector(`#${id} .btn.on`); return b ? b.dataset.v : null; };
+  function newDlg() {
+    if (NET.on() || NET.waiting()) { toast('온라인 대국 중에는 옆 패널의 [나가기]를 먼저 누르세요'); return; }
+    if (!sv('gN')) segSet('gN', '2'); if (!sv('gLv')) segSet('gLv', (L && L.lv) || 'normal');
+    $('gName').value = $('gName').value || (L && L.G && L.G.names[0] !== '나' ? L.G.names[0] : '');
+    open('ovNewG');
+  }
+  $('gStart').onclick = () => { const n = +(sv('gN') || 2); close('ovNewG'); localStart(n - 1, sv('gLv') || 'normal', String($('gName').value || '').replace(/[<>]/g, '').trim().slice(0, 12)); };
+  $('gNet').onclick = () => { close('ovNewG'); $('netBtn').click(); };
+  for (const id of ['gN', 'gLv']) $(id).addEventListener('click', e => { const b = e.target.closest('.btn'); if (b) segSet(id, b.dataset.v); });
   return {
+    newDlg, hasGame: () => active(), resume() { if (local()) { localShow(); runAI(); } },
     hostStart, hostAction, resendTo, resendAll: broadcast, applyView, ui: uiGs,
-    again() { if (isHost() && H && H.G && H.G.result) hostAction(NET.myId(), { a: 'next' }); },
+    again() { if (local()) { localAct({ a: 'next' }); return; } if (isHost() && H && H.G && H.G.result) hostAction(NET.myId(), { a: 'next' }); },
     gerr(e) { busy = false; toast(e || '할 수 없는 동작입니다'); },
     len: () => V ? V.seq : 0, over: () => !V || !!V.result,
-    resetHost() { H = null; store.set(KH, null); }, resetView() { V = null; store.set(KV, null); },
-    hostState: () => H, cancel() {}
+    resetHost() { H = null; store.set(KH, null); }, resetView() { V = null; store.set(KV, null); if (local()) localShow(); },
+    hostState: () => H, cancel() { clearTimeout(aiT); }
+  };
+})();
+
+
+/* ---------- 세븐 포커 (poker-engine.js · poker.js) ---------- */
+/* ---------- 세븐 포커 규칙 엔진 (PKE) — 화면 없음, 방장(또는 AI 대국이면 내) 브라우저에서만 판을 진행 ----------
+   카드 0~51: 숫자 = (id>>2)+2 (2~14, 14=A), 무늬 = id&3 (3 ♠ > 2 ◆ > 1 ♥ > 0 ♣, 같은 족보·같은 숫자일 때만 비교).
+   진행: 참가비(앤티) → 4장 받고 1장 버리고 1장 펼침(동시에) → 4구·5구·6구 펼친 카드 + 베팅 → 7구 히든(엎은 카드) + 베팅 → 패 비교.
+   베팅: 다이 · 체크 · 콜 · 삥(첫 베팅 = 앤티) · 따당(앞 베팅의 2배) · 하프(콜 뒤 판돈의 절반 더). 한 구에 올리기는 4번까지.
+   먼저 베팅하는 사람 = 펼친 카드가 가장 좋은 사람(보스). 칩이 모자라면 올인 → 사이드 팟으로 나눔.
+   족보(높은 순): 로열 스트레이트 플러시 > 백 스트레이트 플러시 > 스트레이트 플러시 > 포카드 > 풀하우스 > 플러시 > 마운틴 > 백 스트레이트 > 스트레이트 > 트리플 > 투페어 > 원페어 > 탑.
+   가상 칩만 씀(시작 1000, 앤티 10). 칩이 0이 되면 다음 판에 다시 1000을 받고 「충전」 횟수가 늘어남.
+   상태 G 는 JSON 으로 저장·전송할 수 있는 순수 객체. 모든 변경은 act(G, seat, action) 로만. */
+const PKE = (() => {
+  const START = 1000, ANTE = 10, MAXR = 4;
+  const rank = id => (id >> 2) + 2, suit = id => id & 3;
+  const RN = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }, SN = ['♣', '♥', '◆', '♠'];
+  const rname = r => RN[r] || String(r);
+  const cname = id => SN[suit(id)] + rname(rank(id));
+  const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  /* ---------- 족보 ---------- */
+  const CAT = ['탑', '원페어', '투페어', '트리플', '스트레이트', '플러시', '풀하우스', '포카드', '스트레이트 플러시'];
+  function straightHigh(rs) {                        // rs: 서로 다른 숫자 5개(내림차순) → 높은 값, 백 스트레이트 13.5, 아니면 0
+    if (rs.length !== 5) return 0;
+    if (rs[0] - rs[4] === 4) return rs[0];
+    if (rs[0] === 14 && rs[1] === 5 && rs[4] === 2) return 13.5;
+    return 0;
+  }
+  function topSuit(cards, r) { let s = -1; for (const c of cards) if (rank(c) === r && suit(c) > s) s = suit(c); return s; }
+  function evalSmall(cards) {                        // 1~5장 (스트레이트·플러시는 5장일 때만)
+    const cnt = {}; cards.forEach(c => { cnt[rank(c)] = (cnt[rank(c)] || 0) + 1; });
+    const groups = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || b - a);
+    const sizes = groups.map(r => cnt[r]);
+    let cat = 0;
+    if (sizes[0] === 4) cat = 7; else if (sizes[0] === 3 && sizes[1] >= 2) cat = 6; else if (sizes[0] === 3) cat = 3;
+    else if (sizes[0] === 2 && sizes[1] === 2) cat = 2; else if (sizes[0] === 2) cat = 1;
+    if (cards.length === 5 && sizes.length === 5) {
+      const fl = cards.every(c => suit(c) === suit(cards[0])), sh = straightHigh(groups);
+      if (fl && sh) return [8, sh, topSuit(cards, sh === 13.5 ? 14 : sh)];
+      if (fl) return [5, ...groups, topSuit(cards, groups[0])];
+      if (sh) return [4, sh, topSuit(cards, sh === 13.5 ? 14 : sh)];
+    }
+    return [cat, ...groups, topSuit(cards, groups[0])];
+  }
+  function best(cards) {                              // 5장 이상이면 가장 좋은 5장
+    if (cards.length <= 5) return { v: evalSmall(cards), cards: cards.slice() };
+    let bv = null, bc = null; const n = cards.length;
+    const rec = (start, pick) => {
+      if (pick.length === 5) { const five = pick.map(k => cards[k]), v = evalSmall(five); if (!bv || cmp(v, bv) > 0) { bv = v; bc = five; } return; }
+      for (let k = start; k <= n - (5 - pick.length); k++) rec(k + 1, pick.concat(k));
+    };
+    rec(0, []);
+    return { v: bv, cards: bc };
+  }
+  function cmp(a, b) { for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] === undefined ? -1 : a[i], y = b[i] === undefined ? -1 : b[i]; if (x !== y) return x > y ? 1 : -1; } return 0; }
+  function handName(v) {
+    if (!v) return '';
+    const c = v[0];
+    if (c === 8) return v[1] === 14 ? '로열 스트레이트 플러시' : v[1] === 13.5 ? '백 스트레이트 플러시' : `${rname(v[1])} 스트레이트 플러시`;
+    if (c === 4) return v[1] === 14 ? '마운틴' : v[1] === 13.5 ? '백 스트레이트' : `${rname(v[1])} 스트레이트`;
+    if (c === 7) return `${rname(v[1])} 포카드`;
+    if (c === 6) return `${rname(v[1])} 풀하우스`;
+    if (c === 5) return `${rname(v[1])} 플러시`;
+    if (c === 3) return `${rname(v[1])} 트리플`;
+    if (c === 2) return `${rname(v[1])}·${rname(v[2])} 투페어`;
+    if (c === 1) return `${rname(v[1])} 원페어`;
+    return `${rname(v[1])} 탑`;
+  }
+
+  /* ---------- 새 판 ---------- */
+  function newRound(o) {                             // o: { n, names, chips, refills, round, dealer, rnd }
+    const rnd = o.rnd || Math.random, N = o.n;
+    const chips = (o.chips || Array(N).fill(START)).slice(), refills = (o.refills || Array(N).fill(0)).slice();
+    for (let i = 0; i < N; i++) if (chips[i] <= 0) { chips[i] = START; refills[i]++; }
+    const deck = shuffle([...Array(52).keys()], rnd);
+    const G = { v: 1, n: N, names: o.names.slice(), chips, refills, round: o.round || 0, dealer: (o.dealer || 0) % N,
+      hands: [], deck, pot: 0, bet: Array(N).fill(0), total: Array(N).fill(0), folded: Array(N).fill(false), picked: Array(N).fill(false),
+      street: 3, phase: 'choose', turn: -1, cur: 0, raises: 0, acted: Array(N).fill(false), last: Array(N).fill(''), log: [], seq: 0, result: null };
+    for (let i = 0; i < N; i++) { const a = Math.min(ANTE, G.chips[i]); G.chips[i] -= a; G.total[i] += a; G.pot += a; }
+    for (let i = 0; i < N; i++) G.hands.push(G.deck.splice(0, 4).map(c => ({ c, up: false })));
+    G.log.push(`${G.round + 1}판 시작 — 참가비 ${ANTE}`);
+    return G;
+  }
+  const live = G => [...Array(G.n).keys()].filter(i => !G.folded[i]);
+  const canAct = (G, i) => !G.folded[i] && G.chips[i] > 0;
+  const upCards = (G, i) => G.hands[i].filter(h => h.up).map(h => h.c);
+  const allCards = (G, i) => G.hands[i].map(h => h.c);
+
+  function boss(G) {                                  // 펼친 카드가 가장 좋은 사람 (베팅할 수 있는 사람 중)
+    let b = -1, bv = null;
+    for (let k = 0; k < G.n; k++) { const i = (G.dealer + 1 + k) % G.n; if (!canAct(G, i)) continue; const v = evalSmall(upCards(G, i)); if (b < 0 || cmp(v, bv) > 0) { b = i; bv = v; } }
+    return b;
+  }
+  function dealStreet(G) {
+    G.street++;
+    for (const i of live(G)) { const c = G.deck.shift(); G.hands[i].push({ c, up: G.street < 7 }); }
+    G.bet = Array(G.n).fill(0); G.cur = 0; G.raises = 0; G.acted = Array(G.n).fill(false); G.last = Array(G.n).fill('');
+    G.log.push(G.street < 7 ? `${G.street}구 — 카드 한 장씩 펼침` : '7구 히든 — 엎은 카드 한 장씩');
+    startBetting(G);
+  }
+  function startBetting(G) {
+    const actors = live(G).filter(i => G.chips[i] > 0);
+    if (live(G).length <= 1) { finish(G); return; }
+    if (actors.length <= 1 && live(G).every(i => G.chips[i] === 0 || G.bet[i] >= G.cur)) { G.phase = 'run'; G.turn = -1; runOut(G); return; }
+    G.phase = 'bet'; G.turn = boss(G);
+  }
+  function runOut(G) {                                // 베팅할 사람이 없으면 남은 카드를 다 돌리고 비교
+    while (G.street < 7) { G.street++; for (const i of live(G)) G.hands[i].push({ c: G.deck.shift(), up: G.street < 7 }); }
+    G.log.push('더 베팅할 사람이 없어 카드를 끝까지 돌림'); finish(G);
+  }
+
+  /* ---------- 할 수 있는 동작 ---------- */
+  function legal(G, i) {
+    if (G.result) return [];
+    if (G.phase === 'choose') return G.picked[i] ? [] : ['pick'];
+    if (G.phase !== 'bet' || G.turn !== i) return [];
+    const toCall = Math.max(0, G.cur - G.bet[i]), ch = G.chips[i], out = ['die'];
+    if (toCall === 0) out.push('check'); else out.push('call');
+    const canRaise = G.raises < MAXR && ch > toCall && live(G).some(j => j !== i && G.chips[j] > 0);
+    if (canRaise) {
+      if (G.cur === 0) out.push('bbing');
+      if (G.cur > 0) out.push('ddadang');
+      out.push('half');
+    }
+    return out;
+  }
+  function amount(G, i, a) {                         // 이번 동작으로 내는 칩
+    const toCall = Math.max(0, G.cur - G.bet[i]), ch = G.chips[i];
+    if (a === 'call') return Math.min(toCall, ch);
+    if (a === 'bbing') return Math.min(ANTE, ch);
+    if (a === 'ddadang') return Math.min(toCall + G.cur, ch);
+    if (a === 'half') { const after = G.pot + toCall; return Math.min(toCall + Math.max(ANTE, Math.floor(after / 2 / ANTE) * ANTE), ch); }
+    return 0;
+  }
+  const NAME = { die: '다이', check: '체크', call: '콜', bbing: '삥', ddadang: '따당', half: '하프', pick: '' };
+
+  function act(G, i, x) {
+    if (!G || G.result) return { ok: false, err: '판이 끝났습니다' };
+    if (!x || typeof x.a !== 'string') return { ok: false, err: '알 수 없는 동작' };
+    if (!Number.isInteger(i) || i < 0 || i >= G.n) return { ok: false, err: '자리 없음' };
+    if (G.phase === 'choose') {
+      if (x.a !== 'pick' || G.picked[i]) return { ok: false, err: '이미 골랐습니다' };
+      const h = G.hands[i].map(o => o.c);
+      if (!h.includes(x.d) || !h.includes(x.o) || x.d === x.o) return { ok: false, err: '버릴 카드와 펼칠 카드를 각각 고르세요' };
+      G.hands[i] = G.hands[i].filter(o => o.c !== x.d); G.hands[i].find(o => o.c === x.o).up = true;
+      G.picked[i] = true; G.seq++;
+      if (G.picked.every(Boolean)) { G.log.push('모두 1장 버리고 1장 펼침'); dealStreet(G); }
+      return { ok: true };
+    }
+    if (G.phase !== 'bet' || G.turn !== i) return { ok: false, err: '내 차례가 아닙니다' };
+    if (!legal(G, i).includes(x.a)) return { ok: false, err: `지금은 ${NAME[x.a] || x.a} 할 수 없습니다` };
+    const pay = amount(G, i, x.a);
+    if (x.a === 'die') { G.folded[i] = true; G.log.push(`${G.names[i]} 다이`); }
+    else {
+      G.chips[i] -= pay; G.bet[i] += pay; G.total[i] += pay; G.pot += pay;
+      if (G.bet[i] > G.cur) { G.cur = G.bet[i]; if (x.a !== 'call') { G.raises++; G.acted = G.acted.map(() => false); } }
+      G.log.push(`${G.names[i]} ${NAME[x.a]}${pay ? ' ' + pay : ''}${G.chips[i] === 0 ? ' (올인)' : ''}`);
+    }
+    G.last[i] = NAME[x.a] + (x.a !== 'die' && G.chips[i] === 0 ? '·올인' : '');
+    G.acted[i] = true; G.seq++;
+    advance(G);
+    return { ok: true };
+  }
+  function advance(G) {
+    const lv = live(G);
+    if (lv.length === 1) { finish(G); return; }
+    const need = lv.filter(j => G.chips[j] > 0 && (!G.acted[j] || G.bet[j] < G.cur));
+    if (!need.length) {
+      if (G.street >= 7) { finish(G); return; }
+      const actors = lv.filter(j => G.chips[j] > 0);
+      if (actors.length <= 1) { runOut(G); return; }
+      dealStreet(G); return;
+    }
+    for (let k = 1; k <= G.n; k++) { const j = (G.turn + k) % G.n; if (need.includes(j)) { G.turn = j; return; } }
+  }
+
+  /* ---------- 끝: 패 비교 · 사이드 팟 ---------- */
+  function finish(G) {
+    G.phase = 'done'; G.turn = -1;
+    const lv = live(G), delta = Array(G.n).fill(0), win = Array(G.n).fill(0), lines = [];
+    const hv = {}; for (const i of lv) hv[i] = best(allCards(G, i));
+    let winners = [];
+    if (lv.length === 1) { win[lv[0]] = G.pot; winners = [lv[0]]; lines.push(`${G.names[lv[0]]} — 모두 다이해서 판돈 ${G.pot}`); }
+    else {
+      const levels = [...new Set(lv.map(i => G.total[i]))].sort((a, b) => a - b); let prev = 0;
+      for (const L of levels) {
+        let part = 0; for (let j = 0; j < G.n; j++) part += Math.max(0, Math.min(G.total[j], L) - Math.min(G.total[j], prev));
+        const elig = lv.filter(i => G.total[i] >= L);
+        let bw = []; for (const i of elig) { if (!bw.length || cmp(hv[i].v, hv[bw[0]].v) > 0) bw = [i]; else if (cmp(hv[i].v, hv[bw[0]].v) === 0) bw.push(i); }
+        const share = Math.floor(part / bw.length);
+        bw.forEach((i, k) => { win[i] += share + (k === 0 ? part - share * bw.length : 0); if (!winners.includes(i)) winners.push(i); });
+        if (part > 0) lines.push(`${levels.length > 1 ? (prev === 0 ? '메인 팟' : '사이드 팟') + ' ' : ''}${part} → ${bw.map(i => G.names[i]).join('·')} (${handName(hv[bw[0]].v)})`);
+        prev = L;
+      }
+      for (const i of lv) lines.push(`${G.names[i]}: ${handName(hv[i].v)}`);
+    }
+    for (let j = 0; j < G.n; j++) { G.chips[j] += win[j]; delta[j] = win[j] - G.total[j]; }
+    const top = winners.slice().sort((a, b) => win[b] - win[a])[0];
+    G.result = { winner: top, winners, delta, win, lines, show: lv.length > 1, hands: Object.fromEntries(lv.map(i => [i, { name: handName(hv[i].v), best: hv[i].cards }])) };
+    G.log.push(`${G.names[top]} 승 — ${lv.length > 1 ? handName(hv[top].v) : '모두 다이'} · +${win[top] - G.total[top]}`);
+    G.seq++;
+  }
+  function next(G, rnd) {
+    return newRound({ n: G.n, names: G.names, chips: G.chips, refills: G.refills, round: G.round + 1, dealer: (G.dealer + 1) % G.n, rnd });
+  }
+
+  /* ---------- 화면 정보 (자기 카드만) ---------- */
+  function view(G, me) {
+    const reveal = G.result && G.result.show;
+    return { v: 1, kind: 'pk', me, n: G.n, names: G.names, chips: G.chips, refills: G.refills, round: G.round, dealer: G.dealer,
+      pot: G.pot, bet: G.bet, total: G.total, folded: G.folded, picked: G.picked, street: G.street, phase: G.phase, turn: G.turn, cur: G.cur, last: G.last,
+      hands: G.hands.map((h, i) => h.map(o => (i === me || o.up || (reveal && !G.folded[i])) ? { c: o.c, up: o.up } : { c: -1, up: false })),
+      legal: legal(G, me), amt: Object.fromEntries(legal(G, me).filter(a => a !== 'pick').map(a => [a, amount(G, me, a)])),
+      result: G.result, log: G.log.slice(-14), seq: G.seq, ante: ANTE, start: START };
+  }
+
+  /* ---------- AI: easy = 반은 무작위, normal = 내 패 세기·보이는 상대 패·판돈 비율로 판단 ---------- */
+  function strength(cards) { const v = best(cards).v; return v[0] + (v[1] || 0) / 15; }
+  function drawBonus(cards, street) {
+    if (street >= 7) return 0;
+    const bySuit = [0, 0, 0, 0]; cards.forEach(c => bySuit[suit(c)]++);
+    const rs = [...new Set(cards.map(rank))].sort((a, b) => a - b); if (rs.includes(14)) rs.unshift(1);
+    let run = 1, br = 1; for (let k = 1; k < rs.length; k++) { run = rs[k] - rs[k - 1] === 1 ? run + 1 : 1; br = Math.max(br, run); }
+    return (Math.max(...bySuit) >= 4 ? .6 : Math.max(...bySuit) === 3 && street <= 4 ? .2 : 0) + (br >= 4 ? .5 : 0);
+  }
+  function aiPick(G, i, lv, rnd) {
+    const h = allCards(G, i); let bestP = null, bs = -1;
+    for (const d of h) {
+      const keep = h.filter(c => c !== d), s = strength(keep) + drawBonus(keep, 3) + (rnd() * (lv === 'easy' ? 1.2 : .05));
+      if (s > bs) { bs = s; bestP = keep; }
+    }
+    const d = h.find(c => !bestP.includes(c));
+    const cnt = {}; bestP.forEach(c => { cnt[rank(c)] = (cnt[rank(c)] || 0) + 1; });
+    const lone = bestP.filter(c => cnt[rank(c)] === 1).sort((a, b) => rank(a) - rank(b));
+    const o = lv === 'easy' ? bestP[Math.floor(rnd() * 3)] : (lone[0] !== undefined ? lone[0] : bestP[0]);
+    return { a: 'pick', d, o };
+  }
+  function ai(G, i, lv, rnd) {
+    rnd = rnd || Math.random;
+    if (G.phase === 'choose') return aiPick(G, i, lv, rnd);
+    const lg = legal(G, i); if (!lg.length) return null;
+    const has = a => lg.includes(a);
+    if (lv === 'easy' && rnd() < .5) {
+      const pool = lg.filter(a => a !== 'die' || !has('check')).filter(a => a !== 'die' || rnd() < .3);
+      return { a: pool[Math.floor(rnd() * pool.length)] || lg[0] };
+    }
+    const mine = strength(allCards(G, i)) + drawBonus(allCards(G, i), G.street);
+    let opp = 0; for (const j of live(G)) if (j !== i) opp = Math.max(opp, strength(upCards(G, j)));
+    const toCall = Math.max(0, G.cur - G.bet[i]), ratio = toCall / Math.max(1, G.pot + toCall), diff = mine - opp;
+    const raise = () => has('half') && (rnd() < .6 || !has('ddadang')) ? { a: 'half' } : has('ddadang') ? { a: 'ddadang' } : has('bbing') ? { a: 'bbing' } : null;
+    if (toCall === 0) {
+      if ((mine >= 2.5 || (diff >= 1 && mine >= 1.6)) && raise()) return raise();
+      if (mine >= 1.3 && has('bbing') && rnd() < .5) return { a: 'bbing' };
+      return { a: 'check' };
+    }
+    if ((mine >= 3.3 || (diff >= 1.2 && mine >= 2.2)) && G.raises < 3 && raise()) return raise();
+    if (mine >= 2 || diff >= .8) return { a: 'call' };
+    if (mine >= 1.3 && (ratio < .4 || G.street < 6)) return { a: 'call' };
+    if (diff >= 0 && ratio < .25) return { a: 'call' };
+    if (ratio < .12 && G.street < 7) return { a: 'call' };
+    return { a: 'die' };
+  }
+
+  return { START, ANTE, rank, suit, cname, rname, SN, CAT, evalSmall, best, cmp, handName, newRound, act, legal, amount, next, view, ai, NAME };
+})();
+if (false && typeof module !== 'undefined') module.exports = PKE;
+
+/* ---------- 세븐 포커 화면·진행 (PK) — 온라인 2~4명 + 혼자서 AI 1~3명 ----------
+   고스톱(GS)과 같은 방식: 방장(또는 AI 대국이면 내) 브라우저가 규칙 엔진(PKE)으로 판을 진행하고,
+   사람마다 자기 카드만 보이는 화면 정보(view)를 {t:'gview'} 로 보낸다. 손님 동작은 {t:'gact'}.
+   저장: 방장 판 hanpan-poker-host-v1, 마지막 화면 hanpan-poker-view-v1, AI 대국 hanpan-poker-local-v1.
+   가상 칩만 쓴다(실제 돈 아님). */
+const PK = (() => {
+  const KH = 'hanpan-poker-host-v1', KV = 'hanpan-poker-view-v1', KL = 'hanpan-poker-local-v1';
+  let H = store.get(KH, null), V = store.get(KV, null), L = store.get(KL, null), busy = false, aiT = 0, sel = { d: -1, o: -1 };
+  const online = () => NET.on() && NET.kind() === 'pk';
+  const local = () => !!(L && L.G) && !online() && !NET.waiting();
+  const active = () => online() || local();
+  const isHost = () => NET.role() === 'host' && NET.kind() === 'pk';
+  const tbl = $('pkTable');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const won = n => Number(n || 0).toLocaleString('ko-KR');
+
+  /* ---------- 혼자서 AI 와 ---------- */
+  function localStart(nAI, lv, myName) {
+    const names = [myName || '나', ...['AI 하나', 'AI 둘', 'AI 셋'].slice(0, nAI)];
+    L = { id: Math.random().toString(36).slice(2, 8), lv, G: PKE.newRound({ n: nAI + 1, names, round: 0, dealer: Math.floor(Math.random() * (nAI + 1)) }) };
+    V = null; sel = { d: -1, o: -1 }; aiPicks(); localShow(); runAI();
+  }
+  function aiPicks() { if (L.G.phase === 'choose') for (let i = 1; i < L.G.n; i++) if (!L.G.picked[i]) PKE.act(L.G, i, PKE.ai(L.G, i, L.lv)); }
+  function localShow() { store.set(KL, L); applyView(PKE.view(L.G, 0)); }
+  function localAct(x) {
+    if (!local()) return;
+    if (x.a === 'next') { if (L.G.result) { L.G = PKE.next(L.G); sel = { d: -1, o: -1 }; aiPicks(); localShow(); runAI(); } return; }
+    const r = PKE.act(L.G, 0, x); if (!r.ok) { toast(r.err); return; }
+    localShow(); runAI();
+  }
+  function runAI() {
+    clearTimeout(aiT);
+    if (!local() || L.G.result || L.G.phase !== 'bet' || L.G.turn === 0) return;
+    aiT = setTimeout(() => {
+      if (!local() || L.G.result || L.G.phase !== 'bet' || L.G.turn === 0) return;
+      const t = L.G.turn, x = PKE.ai(L.G, t, L.lv);
+      if (!x || !PKE.act(L.G, t, x).ok) { const lg = PKE.legal(L.G, t); PKE.act(L.G, t, { a: lg.includes('check') ? 'check' : 'die' }); }
+      localShow(); runAI();
+    }, 700);
+  }
+
+  /* ---------- 방장: 판 진행 ---------- */
+  function hostStart(players) {
+    H = { players: players.map(p => ({ id: p.id, name: p.name })), G: null };
+    H.G = PKE.newRound({ n: players.length, names: players.map(p => p.name), round: 0, dealer: Math.floor(Math.random() * players.length) });
+    store.set(KH, H); broadcast();
+  }
+  const idx = id => H ? H.players.findIndex(p => p.id === id) : -1;
+  function broadcast() {
+    if (!H) return; store.set(KH, H);
+    H.players.forEach((p, i) => { if (p.id === NET.myId()) applyView(PKE.view(H.G, i)); else NET.gsSend({ t: 'gview', to: p.id, view: PKE.view(H.G, i) }); });
+  }
+  function resendTo(id) { const i = idx(id); if (i >= 0 && H.G) NET.gsSend({ t: 'gview', to: id, view: PKE.view(H.G, i) }); }
+  function hostAction(fromId, x) {
+    if (!H || !H.G) return;
+    const i = idx(fromId); if (i < 0) return;
+    if (x && x.a === 'next') { if (fromId === NET.myId() && H.G.result) { H.G = PKE.next(H.G); broadcast(); } return; }
+    const r = PKE.act(H.G, i, x || {});
+    if (!r.ok) { if (fromId === NET.myId()) toast(r.err); else NET.gsSend({ t: 'gerr', to: fromId, err: r.err }); return; }
+    broadcast();
+  }
+
+  /* ---------- 모두: 받은 화면 ---------- */
+  function applyView(v) {
+    if (!v || v.v !== 1 || v.kind !== 'pk') return;
+    const prev = V; V = v; store.set(KV, V); busy = false;
+    if (v.phase !== 'choose' || (prev && prev.round !== v.round)) { if (!prev || prev.round !== v.round || v.phase !== 'choose') sel = { d: -1, o: -1 }; }
+    if (prev && v.seq !== prev.seq) sStone();
+    if (KIND === 'pk') ui();
+    if (v.result && (!prev || !prev.result || prev.round !== v.round)) showResult();
+  }
+  function send(x) {
+    if (!V || busy) return;
+    if (local()) { localAct(x); return; }
+    if (isHost()) { hostAction(NET.myId(), x); return; }
+    busy = true; NET.gsSend({ t: 'gact', act: x, seq: V.seq });
+    setTimeout(() => { busy = false; }, 4000);
+  }
+
+  /* ---------- 카드 ---------- */
+  function card(c, cls = '', attrs = '') {
+    if (c < 0) return `<span class="pc back ${cls}" ${attrs}></span>`;
+    const r = PKE.rank(c), s = PKE.suit(c), red = s === 1 || s === 2;
+    return `<button class="pc ${red ? 'red' : ''} ${cls}" ${attrs} aria-label="${PKE.SN[s]} ${PKE.rname(r)}"><b>${PKE.rname(r)}</b><i>${PKE.SN[s]}</i></button>`;
+  }
+  const myCards = v => v.hands[v.me].map(o => o.c).filter(c => c >= 0);
+  function curHand(v) { const cs = myCards(v); return cs.length ? PKE.handName(PKE.best(cs).v) : ''; }
+
+  /* ---------- 화면 ---------- */
+  const ACT = { die: '다이', check: '체크', call: '콜', bbing: '삥', ddadang: '따당', half: '하프' };
+  function render() {
+    if (!V || !active()) {
+      tbl.innerHTML = `<div class="gsIntro"><h3>세븐 포커</h3><p>혼자서 AI와 치거나, 온라인으로 2~4명이 칩니다.</p>
+        <p class="note">4장 받고 1장 버리고 1장 펼침 → 4·5·6구 펼침 → 7구 히든 · 가상 칩(시작 ${won(PKE.START)})</p><div class="row" style="justify-content:center"><button class="btn pri" id="pkNewAi">AI와 치기</button><button class="btn" id="pkOpenNet">온라인 대국</button></div></div>`;
+      $('pkOpenNet').onclick = () => $('netBtn').click(); $('pkNewAi').onclick = newDlg;
+      return;
+    }
+    const v = V, me = v.me, res = v.result, myTurn = v.phase === 'bet' && v.turn === me && !res;
+    const win = res ? new Set(res.winners) : new Set();
+    let h = '<div class="gsOpp pkOpp">';
+    for (let i = 0; i < v.n; i++) {
+      if (i === me) continue;
+      const best = res && res.hands && res.hands[i] ? new Set(res.hands[i].best) : null;
+      h += `<div class="op ${v.turn === i ? 'turn' : ''} ${v.folded[i] ? 'fold' : ''} ${win.has(i) ? 'win' : ''}"><div class="on"><b>${esc(v.names[i])}</b>${i === v.dealer ? '<i class="bd">딜러</i>' : ''} <small>칩 ${won(v.chips[i])}</small>${v.last[i] ? `<i class="bd la">${esc(v.last[i])}</i>` : ''}${v.phase === 'choose' && v.picked[i] ? '<i class="bd">고름</i>' : ''}</div>
+        <div class="pkRow">${v.hands[i].map(o => card(o.c, (o.up ? 'up' : 'dn') + (best && best.has(o.c) ? ' bst' : ''), 'tabindex="-1"')).join('')}</div>
+        ${res && res.hands && res.hands[i] ? `<div class="pkHn">${esc(res.hands[i].name)}</div>` : v.bet[i] ? `<div class="pkHn">이번 구 ${won(v.bet[i])}</div>` : ''}</div>`;
+    }
+    h += '</div>';
+    const st = v.phase === 'choose' ? '카드 고르기' : v.street < 7 ? `${v.street}구` : '7구 히든';
+    h += `<div class="pkPot"><div><small>판돈</small><b>${won(v.pot)}</b></div><div><small>${st}</small>${v.cur ? `<span>베팅 ${won(v.cur)}</span>` : ''}</div></div>`;
+    // 내 자리
+    const best = res && res.hands && res.hands[me] ? new Set(res.hands[me].best) : null;
+    const choosing = v.phase === 'choose' && !v.picked[me] && !res;
+    h += `<div class="pkMe ${v.folded[me] ? 'fold' : ''} ${win.has(me) ? 'win' : ''}"><div class="on"><b>${esc(v.names[me])} (나)</b>${me === v.dealer ? '<i class="bd">딜러</i>' : ''} <small>칩 ${won(v.chips[me])}</small>${v.last[me] ? `<i class="bd la">${esc(v.last[me])}</i>` : ''}${v.refills[me] ? `<small>충전 ${v.refills[me]}회</small>` : ''}</div>`;
+    h += `<div class="pkRow mine ${choosing ? 'act' : ''}">${v.hands[me].map(o => {
+      const c = o.c, mark = choosing ? (c === sel.d ? ' dis' : c === sel.o ? ' opn' : '') : (o.up ? ' up' : ' dn');
+      return card(c, 'big' + mark + (best && best.has(c) ? ' bst' : ''), choosing ? `data-k="${c}"` : 'tabindex="-1"') + (choosing && (c === sel.d || c === sel.o) ? '' : '');
+    }).join('')}</div>`;
+    h += `<div class="pkHn">${v.folded[me] ? '다이했습니다' : res && res.hands && res.hands[me] ? esc(res.hands[me].name) : esc('지금 내 패: ' + curHand(v))}</div></div>`;
+    let msg;
+    if (res) msg = resultLine(v);
+    else if (v.phase === 'choose') msg = v.picked[me] ? '다른 사람이 고르기를 기다리는 중…' : sel.d < 0 ? '버릴 카드 1장을 누르세요' : sel.o < 0 ? '펼칠 카드 1장을 누르세요 (다른 사람에게 보임)' : '[확인]을 누르세요';
+    else if (myTurn) msg = `내 차례 — ${v.cur - v.bet[me] > 0 ? `${won(v.cur - v.bet[me])} 콜하거나 다이·올리기` : '체크하거나 베팅'}`;
+    else msg = v.turn >= 0 ? `${esc(v.names[v.turn])} 차례` : '';
+    h += `<div class="gsMsg ${myTurn || choosing ? 'me' : ''}">${msg}</div>`;
+    if (choosing) h += `<div class="pkActs"><button class="btn" data-x="reset">다시 고르기</button><button class="btn pri" data-x="pick" ${sel.d >= 0 && sel.o >= 0 ? '' : 'disabled'}>확인</button></div>`;
+    else if (myTurn) h += `<div class="pkActs">${v.legal.map(a => `<button class="btn ${a === 'die' ? 'dg' : a === 'half' || a === 'ddadang' ? 'pri' : ''}" data-a="${a}">${ACT[a]}${v.amt[a] ? `<small>${won(v.amt[a])}</small>` : ''}</button>`).join('')}</div>`;
+    tbl.innerHTML = h;
+    tbl.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const c = +b.dataset.k;
+      if (c === sel.d) sel.d = -1; else if (c === sel.o) sel.o = -1; else if (sel.d < 0) sel.d = c; else sel.o = c;
+      render();
+    });
+    tbl.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { if (b.dataset.x === 'reset') { sel = { d: -1, o: -1 }; render(); } else send({ a: 'pick', d: sel.d, o: sel.o }); });
+    tbl.querySelectorAll('[data-a]').forEach(b => b.onclick = () => send({ a: b.dataset.a }));
+  }
+  function resultLine(v) {
+    const r = v.result; if (!r) return '';
+    const w = r.winner;
+    return `${esc(v.names[w])} 승${r.show && r.hands[w] ? ' — ' + esc(r.hands[w].name) : ' (모두 다이)'} · +${won(r.delta[w])}`;
+  }
+  function showResult() {
+    const v = V, r = v.result; if (!r) return;
+    sEnd();
+    $('endBig').textContent = resultLine(v).replace(/&amp;/g, '&');
+    $('endSub').innerHTML = r.lines.map(esc).join('<br>') + '<br><b>칩</b> ' + v.names.map((n, i) => `${esc(n)} ${won(v.chips[i])}${r.delta[i] ? ` (${r.delta[i] > 0 ? '+' : ''}${won(r.delta[i])})` : ''}`).join(' · ');
+    $('againBtn').textContent = isHost() || local() ? '다음 판' : '확인';
+    open('ovEnd');
+    const recs = store.get(KREC, []), me = v.me;
+    const key = local() ? `pk:ai:${L.id}:${v.round}` : `pk:${NET.session() && NET.session().room}:${v.round}`;
+    if (!recs.some(x => x.key === key)) {
+      recs.unshift({ key, game: 'poker', d: new Date().toLocaleDateString('ko-KR'), opp: local() ? 'ai' : 'online', lv: local() ? L.lv : undefined, res: resultLine(v).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&') + ` (나 ${r.delta[me] > 0 ? '+' : ''}${won(r.delta[me])})`, win: r.winners.includes(me) ? 1 : 0 });
+      store.set(KREC, recs.slice(0, 200));
+    }
+  }
+  function side() {
+    const b = $('pkSide'); if (!b) return;
+    b.hidden = KIND !== 'pk' || !(active() && V); if (b.hidden) return;
+    const v = V;
+    $('pkBoard').innerHTML = v.names.map((n, i) => `<tr class="${v.turn === i ? 'turn' : ''}"><td>${esc(n)}${i === v.me ? ' (나)' : ''}</td><td>${v.folded[i] ? '다이' : esc(v.last[i] || '')}</td><td>${won(v.chips[i])}${v.refills[i] ? ` <small>(충전 ${v.refills[i]})</small>` : ''}</td></tr>`).join('');
+    $('pkInfo').textContent = `${v.round + 1}판 · 참가비 ${v.ante} · 시작 칩 ${won(v.start)} (가상 칩)`;
+    $('pkLog').innerHTML = (v.log || []).slice().reverse().map(l => `<li>${esc(l)}</li>`).join('');
+  }
+  function uiPk() {
+    $('status').textContent = !V || !active() ? '세븐 포커 — [새 대국]으로 AI와 치거나 온라인 대국' : V.result ? resultLine(V).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&') : V.phase === 'choose' ? '버릴 카드·펼칠 카드 고르기' : V.turn === V.me ? '내 차례' : `${V.names[V.turn] || ''} 차례`;
+    render(); side();
+  }
+
+  const sv = id => { const b = document.querySelector(`#${id} .btn.on`); return b ? b.dataset.v : null; };
+  function newDlg() {
+    if (NET.on() || NET.waiting()) { toast('온라인 대국 중에는 옆 패널의 [나가기]를 먼저 누르세요'); return; }
+    if (!sv('pN')) segSet('pN', '3'); if (!sv('pLv')) segSet('pLv', (L && L.lv) || 'normal');
+    $('pName').value = $('pName').value || (L && L.G && L.G.names[0] !== '나' ? L.G.names[0] : '');
+    open('ovNewP');
+  }
+  $('pStart').onclick = () => { const n = +(sv('pN') || 3); close('ovNewP'); localStart(n - 1, sv('pLv') || 'normal', String($('pName').value || '').replace(/[<>]/g, '').trim().slice(0, 12)); };
+  $('pNet').onclick = () => { close('ovNewP'); $('netBtn').click(); };
+  for (const id of ['pN', 'pLv']) $(id).addEventListener('click', e => { const b = e.target.closest('.btn'); if (b) segSet(id, b.dataset.v); });
+  return {
+    newDlg, hasGame: () => active(), resume() { if (local()) { localShow(); runAI(); } },
+    hostStart, hostAction, resendTo, resendAll: broadcast, applyView, ui: uiPk,
+    again() { if (local()) { localAct({ a: 'next' }); return; } if (isHost() && H && H.G && H.G.result) hostAction(NET.myId(), { a: 'next' }); },
+    gerr(e) { busy = false; toast(e || '할 수 없는 동작입니다'); },
+    len: () => V ? V.seq : 0, over: () => !V || !!V.result,
+    resetHost() { H = null; store.set(KH, null); }, resetView() { V = null; store.set(KV, null); if (local()) localShow(); },
+    hostState: () => H, cancel() { clearTimeout(aiT); }
   };
 })();
 
@@ -2805,6 +3444,8 @@ const NET = (() => {
   const pkt = (h, body) => { const head = [h, ...rl(body.length)], out = new Uint8Array(head.length + body.length); out.set(head); out.set(body, head.length); return out; };
   const rnd = (n, al = ALPH) => { const a = new Uint32Array(n); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < n; i++) a[i] = Math.random() * 1e9; } return [...a].map(v => al[v % al.length]).join(''); };
   const clean = s => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12);
+  const MULTI = k => k === 'gs' || k === 'pk', KNAME = k => k === 'pk' ? '세븐 포커' : '고스톱';
+  const MP = () => S && S.kind === 'pk' ? PK : GS;
   let S = store.get(KNET, null), ws = null, relayIdx = 0, connected = false, ping = 0, alive = 0, retry = 0, everConnected = false, lastPeer = 0, agreeMe = null, agreeThem = null, buf = new Uint8Array(0);
 
   /* ---------- 연결 ---------- */
@@ -2827,7 +3468,7 @@ const NET = (() => {
           connected = true; everConnected = true; retry = 0;
           clearInterval(ping); ping = setInterval(() => { try { ws.send(new Uint8Array([0xC0, 0])); } catch (x) {} }, 20000);
           clearInterval(alive); alive = setInterval(() => send({ t: 'alive' }), 15000);
-          setTimeout(() => { if (!S) return; if (!S.started && S.role === 'guest') { if (S.phase === 'accepted') send({ t: 'accept', name: S.name, setup: S.mySetup }); else if (S.phase !== 'card') hello(); } else if (S.started) { if (S.kind === 'gs') { if (S.role === 'host') GS.resendAll(); else send({ t: 'need' }); return; } send({ t: 'need', n: curLen() }); if (S.role === 'guest') hello(); } }, 150);
+          setTimeout(() => { if (!S) return; if (!S.started && S.role === 'guest') { if (S.phase === 'accepted') send({ t: 'accept', name: S.name, setup: S.mySetup }); else if (S.phase !== 'card') hello(); } else if (S.started) { if (MULTI(S.kind)) { if (S.role === 'host') MP().resendAll(); else send({ t: 'need' }); return; } send({ t: 'need', n: curLen() }); if (S.role === 'guest') hello(); } }, 150);
           statusUI();
         } else if (type === 3) { const tl = (body[0] << 8) | body[1]; onMsg(dec.decode(body.slice(2 + tl))); }
       }
@@ -2855,7 +3496,7 @@ const NET = (() => {
     if (!S || text.length > 40000) return;
     let m; try { m = JSON.parse(text); } catch (e) { return; }
     if (!m || m.v !== 1 || m.r !== S.room || typeof m.from !== 'string' || m.from === S.id || m.from.length > 20) return;
-    if (S.kind === 'gs' || (S.offer && S.offer.kind === 'gs')) { if (m.t !== 'offer') { gsMsg(m); statusUI(); return; } }
+    if (MULTI(S.kind) || (S.offer && MULTI(S.offer.kind))) { if (m.t !== 'offer') { gsMsg(m); statusUI(); return; } }
     if (S.peer && m.from !== S.peer && m.t !== 'hello') return;
     if (S.peer && m.from === S.peer) lastPeer = Date.now();
     switch (m.t) {
@@ -2868,8 +3509,8 @@ const NET = (() => {
         break;
       case 'offer':                                   // 손님: 방 정보 카드 표시
         if (S.role !== 'guest' || m.to !== S.id || S.started || S.phase !== 'probe') return;
-        if (!['go', 'jg', 'om', 'gs'].includes(m.kind)) return;
-        if (m.kind === 'gs') S.host = m.from;
+        if (!['go', 'jg', 'om', 'gs', 'pk'].includes(m.kind)) return;
+        if (MULTI(m.kind)) S.host = m.from;
         S.offer = { kind: m.kind, cfg: sanitize(m.kind, m.cfg), host: clean(m.host) || '방장', from: m.from }; S.phase = 'card'; persist();
         showCard(); break;
       case 'accept':                                  // 방장: 카드를 보고 [입장]을 누른 손님만 받음
@@ -2896,7 +3537,7 @@ const NET = (() => {
     }
     statusUI();
   }
-  /* ---------- 고스톱 (다인원: 방장 1 + 손님 최대 3) ----------
+  /* ---------- 고스톱·세븐 포커 (다인원: 방장 1 + 손님 최대 3) ----------
      방장이 S.players 로 대기실을 관리하고, 시작하면 GS 가 판을 진행해 사람마다 'gview' 를 보낸다. 손님 동작은 'gact'. */
   const GS_MAX = 4, gsHas = id => S.players && S.players.some(p => p.id === id);
   const gsLobby = () => send({ t: 'lobby', names: S.players.map(p => p.name) });
@@ -2906,15 +3547,15 @@ const NET = (() => {
       switch (m.t) {
         case 'hello':
           if (m.pv !== PV) { send({ t: 'full', to: m.from, why: 'old' }); return; }
-          if (S.started) { if (gsHas(m.from)) GS.resendTo(m.from); else send({ t: 'full', to: m.from }); return; }
+          if (S.started) { if (gsHas(m.from)) MP().resendTo(m.from); else send({ t: 'full', to: m.from }); return; }
           if (!gsHas(m.from) && S.players.length >= GS_MAX) { send({ t: 'full', to: m.from }); return; }
-          send({ t: 'offer', to: m.from, kind: 'gs', cfg: Object.assign(pub(S.cfg), { count: S.players.length }), host: S.name }); return;
+          send({ t: 'offer', to: m.from, kind: S.kind, cfg: Object.assign(pub(S.cfg), { count: S.players.length }), host: S.name }); return;
         case 'accept':
-          if (S.started) { if (gsHas(m.from)) GS.resendTo(m.from); else send({ t: 'full', to: m.from }); return; }
+          if (S.started) { if (gsHas(m.from)) MP().resendTo(m.from); else send({ t: 'full', to: m.from }); return; }
           if (!gsHas(m.from)) { if (S.players.length >= GS_MAX) { send({ t: 'full', to: m.from }); return; } S.players.push({ id: m.from, name: clean(m.name) || '손님' + S.players.length }); persist(); toast(`${clean(m.name) || '손님'} 님이 들어왔습니다`); }
           gsLobby(); showWait(); return;
-        case 'need': if (S.started && gsHas(m.from)) GS.resendTo(m.from); return;
-        case 'gact': if (S.started && gsHas(m.from) && m.act && typeof m.act === 'object') GS.hostAction(m.from, m.act); return;
+        case 'need': if (S.started && gsHas(m.from)) MP().resendTo(m.from); return;
+        case 'gact': if (S.started && gsHas(m.from) && m.act && typeof m.act === 'object') MP().hostAction(m.from, m.act); return;
         case 'bye': {
           const p = S.players.find(x => x.id === m.from); if (!p) return;
           if (!S.started) { S.players = S.players.filter(x => x.id !== m.from); persist(); gsLobby(); showWait(); }
@@ -2929,17 +3570,18 @@ const NET = (() => {
       case 'lobby': if (Array.isArray(m.names)) { S.lobby = m.names.slice(0, GS_MAX).map(n => clean(n)); persist(); showWait(); } return;
       case 'gview':
         if (m.to !== S.id || !m.view) return;
-        if (!S.started) { S.started = true; S.kind = 'gs'; S.phase = 'started'; persist(); close('ovNet'); setKind('gs'); toast('고스톱 시작!'); }
-        GS.applyView(m.view); return;
-      case 'gerr': if (m.to === S.id) GS.gerr(String(m.err || '').slice(0, 60)); return;
+        if (!S.started) { if (!MULTI(S.kind)) S.kind = S.offer && MULTI(S.offer.kind) ? S.offer.kind : 'gs'; S.started = true; S.phase = 'started'; persist(); close('ovNet'); setKind(S.kind); toast(KNAME(S.kind) + ' 시작!'); }
+        if ((m.view.kind === 'pk') !== (S.kind === 'pk')) return;
+        MP().applyView(m.view); return;
+      case 'gerr': if (m.to === S.id) MP().gerr(String(m.err || '').slice(0, 60)); return;
       case 'full': if (m.to === S.id) { const old = m.why === 'old'; leave(true); NET.showForm(); toast(old ? '앱이 옛 판입니다 — 새로고침해 최신 판을 받은 뒤 다시 들어오세요' : '방이 이미 찼거나 대국 중입니다'); } return;
       case 'bye': toast('방장이 방을 닫았습니다'); leave(true); return;
     }
   }
   function gsBegin() {
-    if (!S || S.kind !== 'gs' || S.role !== 'host' || S.started) return;
+    if (!S || !MULTI(S.kind) || S.role !== 'host' || S.started) return;
     if (S.players.length < 2) { toast('2명 이상 들어와야 시작할 수 있습니다'); return; }
-    S.started = true; persist(); close('ovNet'); setKind('gs'); GS.hostStart(S.players); toast(`고스톱 시작 — ${S.players.length}명`); statusUI();
+    S.started = true; persist(); close('ovNet'); setKind(S.kind); MP().hostStart(S.players); toast(`${KNAME(S.kind)} 시작 — ${S.players.length}명`); statusUI();
   }
   const J_SETUP = s => Janggi.SETUPS.includes(s) ? s : '마상상마';
 
@@ -2958,7 +3600,7 @@ const NET = (() => {
     c = c || {};
     const time = [0, 10, 20, 30, 60].includes(c.time) ? c.time : 0, aiAllowed = false, title = clean20(c.title);
     if (kind === 'om') return { time, aiAllowed, title };
-    if (kind === 'gs') return { aiAllowed, title, count: Number.isInteger(c.count) && c.count >= 1 && c.count <= 4 ? c.count : 1 };
+    if (MULTI(kind)) return { aiAllowed, title, count: Number.isInteger(c.count) && c.count >= 1 && c.count <= 4 ? c.count : 1 };
     if (kind === 'go') return { size: [9, 13, 19].includes(c.size) ? c.size : 9, komi: [0, .5, 5.5, 6.5, 7.5].includes(c.komi) ? c.komi : 6.5, time, aiAllowed, title };
     return { sc: J_SETUP(c.sc), sh: J_SETUP(c.sh), time, mySetup: J_SETUP(c.mySetup), aiAllowed, title };
   }
@@ -3026,10 +3668,10 @@ const NET = (() => {
     const box = $('netBox'); if (!box) return;
     box.hidden = !S;
     if (!S) return;
-    const gs = S.kind === 'gs';
+    const gs = MULTI(S.kind);
     const peerOk = S.peer && !S.peerLeft && Date.now() - lastPeer < 45000;
     const conn = !connected ? (everConnected ? '다시 연결하는 중…' : (retry >= 4 ? '연결 실패 — 미리보기 창·회사망에서는 막힐 수 있습니다' : '중계 서버에 연결하는 중…'))
-      : gs ? (!S.started ? (S.role === 'host' ? `참가 ${S.players.length}/${GS_MAX}명 — [대국 시작]을 누르세요` : '방장이 시작하기를 기다리는 중…') : '고스톱 대국 중')
+      : gs ? (!S.started ? (S.role === 'host' ? `참가 ${S.players.length}/${GS_MAX}명 — [대국 시작]을 누르세요` : '방장이 시작하기를 기다리는 중…') : KNAME(S.kind) + ' 대국 중')
       : !S.started ? '상대를 기다리는 중…' : peerOk ? `${S.peerName || '상대'} 연결됨` : `${S.peerName || '상대'} 응답 없음`;
     $('netTxt').textContent = `방 ${S.room} · ${conn}`;
     $('netDot').className = 'dot ' + (connected && (!S.started || peerOk || gs) ? 'on' : 'off');
@@ -3054,19 +3696,19 @@ const NET = (() => {
     $('netForm').hidden = true; $('netWait').hidden = true; $('netCard').hidden = false;
     $('cTitle').textContent = c.title || `${o.host}의 방`;
     $('cMeta').textContent = `방 코드 ${S.room} · 방장 ${o.host}`;
-    $('cGame').textContent = o.kind === 'go' ? `바둑 · ${c.size}줄` : o.kind === 'om' ? '오목 · 15줄' : o.kind === 'gs' ? `고스톱 · 지금 ${c.count}명 / 최대 ${GS_MAX}명` : '장기';
+    $('cGame').textContent = o.kind === 'go' ? `바둑 · ${c.size}줄` : o.kind === 'om' ? '오목 · 15줄' : MULTI(o.kind) ? `${KNAME(o.kind)} · 지금 ${c.count}명 / 최대 ${GS_MAX}명` : '장기';
     ruleBadge($('cRule'), false);
-    $('cRows').innerHTML = (o.kind === 'go' ? [['덤', String(c.komi)], ['초읽기', timeTxt(c.time)]] : o.kind === 'om' ? [['규칙', '자유 오목 (5목 이상 승)'], ['초읽기', timeTxt(c.time)]] : o.kind === 'gs' ? [['인원', '2명 맞고 · 3명 고스톱 · 4명 광 팔기'], ['점수', '점수만 표시']] : [['초읽기', timeTxt(c.time)], ['내 상차림', S.mySetup]])
-      .concat(o.kind === 'gs' ? [['순서', '시작할 때 무작위'], ['무르기', '없음']] : [['진영', '시작할 때 무작위'], ['무르기', '없음']]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v.replace(/[&<>]/g, '')}</dd></div>`).join('');
-    $('cNote').textContent = o.kind === 'gs' ? '[입장]하면 대기실에 들어가고, 방장이 [대국 시작]을 누르면 시작합니다.' : '[입장]을 누르면 진영(돌 색)이 무작위로 정해지고 바로 대국이 시작됩니다.';
+    $('cRows').innerHTML = (o.kind === 'go' ? [['덤', String(c.komi)], ['초읽기', timeTxt(c.time)]] : o.kind === 'om' ? [['규칙', '자유 오목 (5목 이상 승)'], ['초읽기', timeTxt(c.time)]] : o.kind === 'gs' ? [['인원', '2명 맞고 · 3명 고스톱 · 4명 광 팔기'], ['점수', '점수만 표시']] : o.kind === 'pk' ? [['규칙', '4장 받고 1장 버림·1장 펼침, 7구 히든'], ['칩', '가상 칩 1,000 (실제 돈 아님)']] : [['초읽기', timeTxt(c.time)], ['내 상차림', S.mySetup]])
+      .concat(MULTI(o.kind) ? [['순서', '시작할 때 무작위'], ['무르기', '없음']] : [['진영', '시작할 때 무작위'], ['무르기', '없음']]).map(([k, v]) => `<div><dt>${k}</dt><dd>${v.replace(/[&<>]/g, '')}</dd></div>`).join('');
+    $('cNote').textContent = MULTI(o.kind) ? '[입장]하면 대기실에 들어가고, 방장이 [대국 시작]을 누르면 시작합니다.' : '[입장]을 누르면 진영(돌 색)이 무작위로 정해지고 바로 대국이 시작됩니다.';
     open('ovNet');
   }
   function enter() {
     if (!S || S.phase !== 'card') return;
     S.phase = 'accepted'; persist(); send({ t: 'accept', name: S.name, setup: S.mySetup });
     $('netCard').hidden = true; $('netWait').hidden = false; $('netCode').textContent = S.room; $('netRole').textContent = '입장 요청을 보냈습니다';
-    ruleBadge($('netWaitRule'), false); $('netWaitTxt').textContent = S.offer && S.offer.kind === 'gs' ? '대기실에 들어가는 중…' : '방장 쪽에서 대국을 시작하는 중…';
-    if (S.offer && S.offer.kind === 'gs') { S.kind = 'gs'; persist(); showWait(); }
+    ruleBadge($('netWaitRule'), false); $('netWaitTxt').textContent = S.offer && MULTI(S.offer.kind) ? '대기실에 들어가는 중…' : '방장 쪽에서 대국을 시작하는 중…';
+    if (S.offer && MULTI(S.offer.kind)) { S.kind = S.offer.kind; persist(); showWait(); }
   }
   /* 방 만들기 — 방장 모드(개발자·운영자용)에서만. 일반 사용자는 초대 코드·링크로 들어오기만 한다.
      방장 모드는 온라인 창에서 개발자 암호를 맞게 넣으면 그 브라우저에만 켜진다(localStorage). 끄기: [방장 모드 끄기] 또는 ?host=off.
@@ -3077,11 +3719,11 @@ const NET = (() => {
   function create(o) {
     if (!hostMode()) { toast('방 만들기는 쓸 수 없습니다 — 받은 초대 코드나 링크로 들어와 주세요'); return false; }
     o = o || {};
-    const kind = ['jg', 'om', 'gs'].includes(o.kind) ? o.kind : 'go', setup = J_SETUP(o.setup);
+    const kind = ['jg', 'om', 'gs', 'pk'].includes(o.kind) ? o.kind : 'go', setup = J_SETUP(o.setup);
     leave(true);
     S = { room: rnd(6), id: rnd(10, 'abcdefghijkmnpqrstuvwxyz23456789'), role: 'host', name: clean(o.name) || '방장', kind,
       cfg: sanitize(kind, { size: o.size, komi: o.komi, time: o.time, title: o.title, sc: setup, sh: setup, mySetup: setup }), started: false, phase: 'host' };
-    if (kind === 'gs') { S.players = [{ id: S.id, name: S.name }]; GS.resetHost(); GS.resetView(); }
+    if (MULTI(kind)) { S.players = [{ id: S.id, name: S.name }]; MP().resetHost(); MP().resetView(); }
     persist(); retry = 0; everConnected = false; connect(); showWait(); open('ovNet'); statusUI();
     return true;
   }
@@ -3097,7 +3739,7 @@ const NET = (() => {
     $('netRole').textContent = S.role === 'host' ? '이 코드나 초대 링크를 상대에게 보내 주세요' : '방 정보를 받는 중입니다';
     ruleBadge($('netWaitRule'));
     $('nLink').hidden = S.role !== 'host';
-    const gs = S.kind === 'gs', lob = $('netLobby'), sb = $('gsStartBtn');
+    const gs = MULTI(S.kind), lob = $('netLobby'), sb = $('gsStartBtn');
     lob.hidden = !gs; sb.hidden = !(gs && S.role === 'host');
     if (gs) {
       const names = S.role === 'host' ? S.players.map(p => p.name) : (S.lobby || []);
@@ -3108,7 +3750,7 @@ const NET = (() => {
   }
   function leave(silent) {
     if (!S) return;
-    if (S.started && !silent && S.kind !== 'gs') {
+    if (S.started && !silent && !MULTI(S.kind)) {
       const over = S.kind === 'go' ? !!game.result : S.kind === 'om' ? OM.over() : JG.over();
       if (!over) { send({ t: 'resign' }); if (S.kind === 'go') { mode = 'play'; game.resign(S.me); endGame(); } else if (S.kind === 'om') OM.remoteEnd('resign', S.me); else JG.remoteEnd('resign', S.me); }
     }
@@ -3116,7 +3758,7 @@ const NET = (() => {
     if (S.kind === 'go' && cfg.opp === 'online') { cfg.opp = 'human'; save(); }
     if (S.kind === 'jg') JG.offline();
     if (S.kind === 'om') OM.offline();
-    if (S.kind === 'gs') { GS.resetHost(); GS.resetView(); }
+    if (MULTI(S.kind)) { MP().resetHost(); MP().resetView(); }
     S = null; store.set(KNET, null); agreeMe = agreeThem = null; ASSIST.reset(); statusUI(); ui();
   }
   /* ---------- 다른 화면이 부르는 함수 ---------- */
@@ -3127,7 +3769,7 @@ const NET = (() => {
     resign() { send({ t: 'resign' }); },
     aiAllowed: () => false, enter,
     /* 방장 전용 AI 도움: 방장 모드(암호) + 이 방의 방장 + 대국 중. 손님(guest)은 항상 false */
-    assistAllowed: () => !!(S && S.started && S.role === 'host' && S.kind !== 'gs' && hostMode()),
+    assistAllowed: () => !!(S && S.started && S.role === 'host' && !MULTI(S.kind) && hostMode()),
     markAssist() {},
     assistNote() { return ''; }, timeout() { send({ t: 'timeout' }); },
     dead(list) { agreeMe = agreeThem = null; send({ t: 'dead', list }); },
@@ -3188,7 +3830,7 @@ function syncNetForm() {
   $('nCreate').hidden = m !== 'create'; $('nJoin').hidden = m !== 'join';
   const nk = segVal('nKind') || 'go';
   $('nGo').hidden = m !== 'create' || nk !== 'go';
-  $('nTm').closest('.fld').hidden = m === 'create' && nk === 'gs';
+  $('nTm').closest('.fld').hidden = m === 'create' && CARDK(nk);
   $('nSetupF').hidden = m === 'create' && nk !== 'jg';
   $('nGoBtn').textContent = m === 'create' ? '방 만들기' : '방 정보 보기';
   $('netNote').textContent = m === 'create'
@@ -3400,6 +4042,8 @@ else window.addEventListener('resize', layout);
   else if (qRoom || hashRoom) openNet(qRoom || hashRoom);
   else if (KIND === 'go' && !hasGo) openNew();
   else if (KIND === 'jg' && !has) JG.newDlg();
+  else if (KIND === 'om' && !has) OM.newDlg();
+  else if (CARDK(KIND) && !has) CMOD().newDlg();
   window.addEventListener('hashchange', () => { const c = (location.hash.match(/^#join-([A-Za-z0-9]{6})$/) || [])[1]; if (c && !NET.session()) { history.replaceState && history.replaceState(null, '', location.pathname); openNet(c); } });
 })();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
